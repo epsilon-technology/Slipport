@@ -2,6 +2,7 @@ import type WebSocket from "ws";
 import type {
   AgentToCloudMessage,
   CloudToAgentMessage,
+  ManagedServerSpec,
   RegisteredServer,
 } from "@mcp-relay/protocol";
 import { randomId } from "./crypto.js";
@@ -11,6 +12,7 @@ export interface TunnelSession {
   deviceName: string;
   ws: WebSocket;
   servers: Map<string, RegisteredServer>;
+  localOnly: boolean;
   connectedAt: number;
   lastHeartbeatAt: number;
 }
@@ -34,7 +36,6 @@ export class TunnelHub {
   private heartbeatInterval: NodeJS.Timeout;
 
   constructor() {
-    // Keepalive ping every 25s to prevent Cloudflare/Traefik/NAT idle disconnects
     this.heartbeatInterval = setInterval(() => {
       const now = Date.now();
       for (const [userId, session] of this.sessions.entries()) {
@@ -51,7 +52,13 @@ export class TunnelHub {
     this.heartbeatInterval.unref();
   }
 
-  registerSession(userId: string, deviceName: string, ws: WebSocket, servers: RegisteredServer[]): TunnelSession {
+  registerSession(
+    userId: string,
+    deviceName: string,
+    ws: WebSocket,
+    servers: RegisteredServer[],
+    localOnly = false
+  ): TunnelSession {
     const existing = this.sessions.get(userId);
     if (existing && existing.ws !== ws && existing.ws.readyState === existing.ws.OPEN) {
       existing.ws.close(4000, "Replaced by newer tunnel connection");
@@ -67,12 +74,12 @@ export class TunnelHub {
       deviceName,
       ws,
       servers: serverMap,
-      connectedAt: Date.now(),
+      localOnly,
+      connectedAt: existing?.ws === ws ? existing.connectedAt : Date.now(),
       lastHeartbeatAt: Date.now(),
     };
     this.sessions.set(userId, session);
 
-    // Wake up any HTTP requests waiting in the reconnect grace period
     const waiters = this.reconnectWaiters.get(userId);
     if (waiters) {
       this.reconnectWaiters.delete(userId);
@@ -83,6 +90,18 @@ export class TunnelHub {
     }
 
     return session;
+  }
+
+  pushServerSync(userId: string, servers: ManagedServerSpec[]): boolean {
+    const session = this.sessions.get(userId);
+    if (!session || session.ws.readyState !== session.ws.OPEN || session.localOnly) {
+      return false;
+    }
+    this.send(session.ws, {
+      type: "sync_servers",
+      servers,
+    });
+    return true;
   }
 
   unregisterSession(userId: string, ws: WebSocket): boolean {
@@ -165,7 +184,7 @@ export class TunnelHub {
           jsonrpc: "2.0",
           error: {
             code: -32001,
-            message: "Local MCP agent is offline. Start it with `npx mcp-relay up`.",
+            message: "Local Slipport agent is offline. Start it with `npx slipport up`.",
           },
           id: null,
         },
@@ -180,7 +199,7 @@ export class TunnelHub {
           jsonrpc: "2.0",
           error: {
             code: -32004,
-            message: `MCP server '${params.slug}' is not registered on the connected local agent.`,
+            message: `MCP server '${params.slug}' is not active on the connected local agent.`,
           },
           id: null,
         },

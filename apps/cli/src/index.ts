@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 import { hostname } from "node:os";
-import { loadCredentials, loadRelayConfig, saveCredentials, writeSampleRelayConfig } from "./config.js";
+import { loadCredentials, saveCredentials, tryLoadLocalConfig, writeSampleConfig } from "./config.js";
 import { StdioBridge } from "./stdio-bridge.js";
 import { TunnelClient } from "./tunnel-client.js";
 
@@ -11,7 +11,7 @@ function getFlag(args: string[], flag: string): string | undefined {
 }
 
 async function cmdLogin(args: string[]): Promise<void> {
-  const cloudUrl = (getFlag(args, "--url") || process.env.MCP_RELAY_URL || "http://localhost:3000").replace(/\/+$/, "");
+  const cloudUrl = (getFlag(args, "--url") || process.env.SLIPPORT_URL || "http://localhost:3000").replace(/\/+$/, "");
 
   const startRes = await fetch(`${cloudUrl}/api/device/start`, {
     method: "POST",
@@ -28,9 +28,9 @@ async function cmdLogin(args: string[]): Promise<void> {
     interval: number;
   };
 
-  console.log("\n🔐 MCP Relay Device Login");
-  console.log(`   1. Open: ${data.verificationUri}`);
-  console.log(`   2. Confirm code: ${data.userCode}\n`);
+  console.log("\nSlipport CLI Login");
+  console.log(`  1. Open: ${data.verificationUri}`);
+  console.log(`  2. Confirm code: ${data.userCode}\n`);
   console.log("Waiting for browser approval...");
 
   while (true) {
@@ -44,7 +44,8 @@ async function cmdLogin(args: string[]): Promise<void> {
     if (pollData.status === "pending") continue;
     if (pollData.status === "approved" && pollData.agentKey) {
       saveCredentials({ cloudUrl, agentKey: pollData.agentKey });
-      console.log("✅ Authenticated! Credentials saved to ~/.mcp-relay/credentials.json");
+      console.log("✓ Authenticated! Credentials saved to ~/.slipport/credentials.json");
+      console.log("  Next: run `npx slipport up` and manage servers from your Slipport Console.");
       return;
     }
     throw new Error(`Device login ended with status: ${pollData.status}`);
@@ -52,48 +53,76 @@ async function cmdLogin(args: string[]): Promise<void> {
 }
 
 function cmdInit(args: string[]): void {
-  const configPath = getFlag(args, "--config") || "mcp-relay.json";
-  const written = writeSampleRelayConfig(configPath);
-  console.log(`✅ Created sample config at ${written}`);
-  console.log("Edit your local MCP servers, then run: npx mcp-relay up");
+  const configPath = getFlag(args, "--config") || "slipport.json";
+  const written = writeSampleConfig(configPath);
+  console.log(`✓ Created optional local config at ${written}`);
+  console.log("Tip: You can also manage servers directly from the Slipport Web Console without a local JSON file.");
 }
 
 function cmdUp(args: string[]): void {
   const saved = loadCredentials();
-  const cloudUrl = (getFlag(args, "--url") || process.env.MCP_RELAY_URL || saved?.cloudUrl || "").replace(/\/+$/, "");
-  const agentKey = getFlag(args, "--key") || process.env.MCP_RELAY_KEY || saved?.agentKey || "";
-  const configPath = getFlag(args, "--config") || "mcp-relay.json";
+  const cloudUrl = (getFlag(args, "--url") || process.env.SLIPPORT_URL || saved?.cloudUrl || "").replace(/\/+$/, "");
+  const agentKey = getFlag(args, "--key") || process.env.SLIPPORT_KEY || saved?.agentKey || "";
+  const localOnly = args.includes("--local-only");
+  const configPath = getFlag(args, "--config") || "slipport.json";
 
   if (!cloudUrl || !agentKey) {
-    console.error("Not logged in. Run `npx mcp-relay login --url https://mcp.yourdomain.com` first.");
+    console.error("Not logged in. Run `npx slipport login --url https://mcp.yourdomain.com` first.");
     process.exit(1);
   }
 
-  const cfg = loadRelayConfig(configPath);
   const bridges = new Map<string, StdioBridge>();
-  for (const [slug, serverCfg] of Object.entries(cfg.servers)) {
-    const bridge = new StdioBridge(slug, serverCfg);
+
+  // Optional 1-liner syntax: slipport up <slug> -- <command> [args...]
+  const dashIdx = args.indexOf("--");
+  if (dashIdx !== -1 && dashIdx + 1 < args.length) {
+    const slug = args[0] && !args[0].startsWith("-") ? args[0].toLowerCase() : "default";
+    const [command, ...cmdArgs] = args.slice(dashIdx + 1);
+    const bridge = new StdioBridge(slug, { name: slug, command, args: cmdArgs });
     bridge.start();
-    bridges.set(slug.toLowerCase(), bridge);
+    bridges.set(slug, bridge);
+  } else {
+    const localCfg = tryLoadLocalConfig(configPath);
+    if (localCfg) {
+      for (const [slug, serverCfg] of Object.entries(localCfg.servers)) {
+        const bridge = new StdioBridge(slug, serverCfg);
+        bridge.start();
+        bridges.set(slug.toLowerCase(), bridge);
+      }
+    }
   }
 
+  let printedReady = false;
   const client = new TunnelClient({
     cloudUrl,
     agentKey,
+    localOnly,
     bridges,
     onRegistered(endpoints) {
-      console.log("\n🚀 MCP Relay Tunnel Online! Paste any URL into Claude or Gemini:\n");
-      for (const ep of endpoints) {
-        console.log(`   • ${ep.slug}: ${ep.url}`);
+      if (!printedReady) {
+        printedReady = true;
+        console.log(`\n✓ Slipport Agent Connected (${cloudUrl})`);
+        console.log(
+          localOnly
+            ? "  Mode: --local-only (dashboard remote sync disabled)"
+            : "  Mode: Dashboard-Managed (add/edit servers in your Slipport Console to sync live)"
+        );
       }
-      console.log("\n(OAuth 2.1 + Dynamic Client Registration is active automatically. Press Ctrl+C to stop.)");
+      if (endpoints.length > 0) {
+        console.log("\nActive MCP Endpoints (OAuth 2.1 + DCR ready):");
+        for (const ep of endpoints) {
+          console.log(`  • ${ep.slug}: ${ep.url}`);
+        }
+      } else {
+        console.log("\nNo active MCP servers yet. Add one in your Slipport Console -> Servers tab.");
+      }
     },
   });
 
   client.start();
 
   const shutdown = () => {
-    console.log("\nShutting down MCP Relay CLI...");
+    console.log("\nShutting down Slipport CLI...");
     client.stop();
     process.exit(0);
   };
@@ -107,12 +136,13 @@ async function main(): Promise<void> {
   if (cmd === "init") return cmdInit(rest);
   if (cmd === "up") return cmdUp(rest);
 
-  console.log(`MCP Relay CLI (v0.1.0)
+  console.log(`Slipport CLI (v0.1.0) — Connect local MCP servers to Claude & Gemini
 
 Usage:
-  mcp-relay login [--url https://mcp.yourdomain.com]
-  mcp-relay init  [--config mcp-relay.json]
-  mcp-relay up    [--config mcp-relay.json] [--url ...] [--key ...]
+  slipport login [--url https://mcp.yourdomain.com]
+  slipport up    [--local-only] [--config slipport.json]
+  slipport up    <slug> -- <command> [args...]
+  slipport init  [--config slipport.json]
 `);
 }
 

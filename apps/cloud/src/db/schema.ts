@@ -43,7 +43,7 @@ export const deviceCodes = pgTable("device_codes", {
   deviceCode: text("device_code").primaryKey(),
   userCode: text("user_code").notNull().unique(),
   deviceName: text("device_name").notNull(),
-  status: text("status").notNull().default("pending"), // pending | approved | consumed
+  status: text("status").notNull().default("pending"),
   userId: text("user_id"),
   issuedAgentKey: text("issued_agent_key"),
   expiresAt: timestamp("expires_at").notNull(),
@@ -55,7 +55,7 @@ export const oauthClients = pgTable("oauth_clients", {
   clientSecretHash: text("client_secret_hash"),
   clientName: text("client_name").notNull(),
   redirectUrisJson: text("redirect_uris_json").notNull(),
-  ownerUserId: text("owner_user_id"), // null for DCR clients, userId for manual dashboard clients
+  ownerUserId: text("owner_user_id"),
   isDynamic: boolean("is_dynamic").notNull().default(true),
   createdAt: timestamp("created_at").defaultNow().notNull(),
 });
@@ -93,4 +93,17 @@ export const tunnels = pgTable("tunnels", {
   status: text("status").notNull().default("offline"),
   toolsCount: integer("tools_count").notNull().default(0),
   lastConnectedAt: timestamp("last_connected_at").defaultNow().notNull(),
+});
+
+export const mcpConfigs = pgTable("mcp_configs", {
+  id: text("id").primaryKey(),
+  userId: text("user_id").notNull(),
+  slug: text("slug").notNull(),
+  displayName: text("display_name").notNull(),
+  command: text("command").notNull(),
+  argsJson: text("args_json").notNull().default("[]"),
+  envJson: text("env_json").notNull().default("{}"),
+  enabled: boolean("enabled").notNull().default(true),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+  updatedAt: timestamp("updated_at").defaultNow().notNull(),
 });

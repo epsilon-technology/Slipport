@@ -1,20 +1,8 @@
-# MCP Relay SaaS (MVP)
+# Slipport
 
-Local-to-Remote MCP Gateway with built-in **OAuth 2.1 + Dynamic Client Registration** (`/{slug}/mcp`), **Outbound WebSocket Tunnel** (`npx mcp-relay up`), and **PostgreSQL** — ready for one-click deployment on **Dokploy**.
+**Connect local MCP servers to Claude, Gemini & Cursor in 60 seconds** — with built-in OAuth 2.1 + Dynamic Client Registration, a Tailscale-inspired Admin Console, and real-time WebSocket auto-sync to your laptop.
 
-## Monorepo Structure
-
-```text
-mcp-relay-saas/
-├── packages/protocol/   # Shared Zod schemas & WS tunnel frame types
-├── apps/cloud/          # Node.js + Hono + ws + Postgres + OAuth 2.1 + Dashboard UI
-├── apps/cli/            # Local Agent CLI (`npx mcp-relay login | init | up`)
-├── tests/               # Full E2E integration tests (Device Flow, OAuth 2.1 PKCE, WSS Tunnel)
-├── Dockerfile           # Production multi-stage image for Dokploy
-└── docker-compose.yml   # Cloud Gateway + PostgreSQL stack
-```
-
-## Quick Local Test (Zero Postgres Needed)
+## Quick Local Test
 
 ```bash
 npm install
@@ -22,34 +10,26 @@ npm run build
 npm run test:e2e
 ```
 
-To run the Cloud Gateway locally in memory mode:
+## Deploy to Dokploy
 
-```bash
-STORAGE_MODE=memory PUBLIC_URL=http://localhost:3000 npm run start:cloud
-```
-
-Then in another terminal:
-
-```bash
-npm run cli -- login --url http://localhost:3000
-npm run cli -- init
-npm run cli -- up
-```
-
-## Deploy to Dokploy (VPS)
-
-1. Push this repo to GitHub/GitLab and create a **Compose** (or **Application + PostgreSQL**) project in Dokploy.
-2. Attach your domain (e.g. `https://mcp.yourdomain.com`) to service `cloud` on port `3000`.
-3. Set environment variables in Dokploy:
+1. Connect this repository (`Dockerfile` build type, port `3000`).
+2. Set environment variables:
    - `PUBLIC_URL=https://mcp.yourdomain.com`
-   - `DATABASE_URL=postgres://user:pass@postgres:5432/mcprelay`
+   - `DATABASE_URL=postgresql://...`
    - `STORAGE_MODE=postgres`
-   - `SESSION_SECRET=<random-64-char-hex>`
-4. Deploy! Tables are auto-created on first boot.
+   - `SESSION_SECRET=<random-hex>`
+3. Deploy — all 10 Postgres tables (including `mcp_configs`) auto-create on startup.
 
-## Connect Claude & Gemini
+## Connect Your Laptop (Zero JSON Config Needed)
 
-1. Run `npx mcp-relay login --url https://mcp.yourdomain.com` and `npx mcp-relay up`.
-2. Paste `https://mcp.yourdomain.com/blender/mcp` into **Claude Custom Connector** or **Gemini Connected Apps**.
-3. Click **Allow Access** on the OAuth 2.1 consent screen — done!
-   *(Optional: generate static Client ID/Secret or Bearer Tokens directly from the Dashboard.)*
+```bash
+# Before npm publish (from cloned repo):
+node apps/cli/dist/index.js login --url https://mcp.yourdomain.com
+node apps/cli/dist/index.js up
+
+# After publishing apps/cli to npm as `slipport`:
+npx slipport login --url https://mcp.yourdomain.com
+npx slipport up
+```
+
+Then open your **Slipport Admin Console → Servers → + Add MCP Server**. Every change syncs live to your laptop over WebSocket.

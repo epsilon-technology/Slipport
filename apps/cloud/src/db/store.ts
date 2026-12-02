@@ -86,6 +86,19 @@ export interface TunnelRecord {
   lastConnectedAt: Date;
 }
 
+export interface McpConfigRecord {
+  id: string;
+  userId: string;
+  slug: string;
+  displayName: string;
+  command: string;
+  args: string[];
+  env: Record<string, string>;
+  enabled: boolean;
+  createdAt: Date;
+  updatedAt: Date;
+}
+
 export interface Store {
   init(): Promise<void>;
   close(): Promise<void>;
@@ -129,6 +142,11 @@ export interface Store {
   upsertUserTunnels(userId: string, deviceName: string, servers: Array<{ slug: string; name: string; toolsCount?: number }>): Promise<void>;
   markUserTunnelsOffline(userId: string): Promise<void>;
   listUserTunnels(userId: string): Promise<TunnelRecord[]>;
+
+  listMcpConfigs(userId: string): Promise<McpConfigRecord[]>;
+  createMcpConfig(userId: string, data: { slug: string; displayName: string; command: string; args: string[]; env: Record<string, string>; enabled?: boolean }): Promise<McpConfigRecord>;
+  updateMcpConfig(userId: string, id: string, data: Partial<{ slug: string; displayName: string; command: string; args: string[]; env: Record<string, string>; enabled: boolean }>): Promise<McpConfigRecord | null>;
+  deleteMcpConfig(userId: string, id: string): Promise<boolean>;
 }
 
 const BOOTSTRAP_SQL = `
@@ -225,6 +243,20 @@ CREATE TABLE IF NOT EXISTS tunnels (
   status TEXT NOT NULL DEFAULT 'offline',
   tools_count INTEGER NOT NULL DEFAULT 0,
   last_connected_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  UNIQUE(user_id, slug)
+);
+
+CREATE TABLE IF NOT EXISTS mcp_configs (
+  id TEXT PRIMARY KEY,
+  user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  slug TEXT NOT NULL,
+  display_name TEXT NOT NULL,
+  command TEXT NOT NULL,
+  args_json TEXT NOT NULL DEFAULT '[]',
+  env_json TEXT NOT NULL DEFAULT '{}',
+  enabled BOOLEAN NOT NULL DEFAULT TRUE,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
   UNIQUE(user_id, slug)
 );
 `;
@@ -539,6 +571,77 @@ export class PostgresStore implements Store {
       deviceName: r.device_name, status: r.status, toolsCount: r.tools_count, lastConnectedAt: r.last_connected_at,
     }));
   }
+
+  async listMcpConfigs(userId: string): Promise<McpConfigRecord[]> {
+    const res = await this.pool.query(
+      `SELECT * FROM mcp_configs WHERE user_id = $1 ORDER BY created_at ASC`,
+      [userId]
+    );
+    return res.rows.map((r) => ({
+      id: r.id,
+      userId: r.user_id,
+      slug: r.slug,
+      displayName: r.display_name,
+      command: r.command,
+      args: JSON.parse(r.args_json || "[]"),
+      env: JSON.parse(r.env_json || "{}"),
+      enabled: Boolean(r.enabled),
+      createdAt: r.created_at,
+      updatedAt: r.updated_at,
+    }));
+  }
+
+  async createMcpConfig(
+    userId: string,
+    data: { slug: string; displayName: string; command: string; args: string[]; env: Record<string, string>; enabled?: boolean }
+  ): Promise<McpConfigRecord> {
+    const id = randomId("cfg", 10);
+    const slug = data.slug.toLowerCase();
+    const res = await this.pool.query(
+      `INSERT INTO mcp_configs (id, user_id, slug, display_name, command, args_json, env_json, enabled)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8) RETURNING *`,
+      [id, userId, slug, data.displayName, data.command, JSON.stringify(data.args), JSON.stringify(data.env), data.enabled ?? true]
+    );
+    const r = res.rows[0];
+    return {
+      id: r.id, userId: r.user_id, slug: r.slug, displayName: r.display_name,
+      command: r.command, args: JSON.parse(r.args_json), env: JSON.parse(r.env_json),
+      enabled: Boolean(r.enabled), createdAt: r.created_at, updatedAt: r.updated_at,
+    };
+  }
+
+  async updateMcpConfig(
+    userId: string,
+    id: string,
+    data: Partial<{ slug: string; displayName: string; command: string; args: string[]; env: Record<string, string>; enabled: boolean }>
+  ): Promise<McpConfigRecord | null> {
+    const existing = await this.pool.query(`SELECT * FROM mcp_configs WHERE id = $1 AND user_id = $2`, [id, userId]);
+    if (!existing.rows[0]) return null;
+    const cur = existing.rows[0];
+    const nextSlug = (data.slug ?? cur.slug).toLowerCase();
+    const nextName = data.displayName ?? cur.display_name;
+    const nextCmd = data.command ?? cur.command;
+    const nextArgs = data.args !== undefined ? JSON.stringify(data.args) : cur.args_json;
+    const nextEnv = data.env !== undefined ? JSON.stringify(data.env) : cur.env_json;
+    const nextEnabled = data.enabled !== undefined ? data.enabled : cur.enabled;
+
+    const res = await this.pool.query(
+      `UPDATE mcp_configs SET slug = $1, display_name = $2, command = $3, args_json = $4, env_json = $5, enabled = $6, updated_at = NOW()
+       WHERE id = $7 AND user_id = $8 RETURNING *`,
+      [nextSlug, nextName, nextCmd, nextArgs, nextEnv, nextEnabled, id, userId]
+    );
+    const r = res.rows[0];
+    return {
+      id: r.id, userId: r.user_id, slug: r.slug, displayName: r.display_name,
+      command: r.command, args: JSON.parse(r.args_json), env: JSON.parse(r.env_json),
+      enabled: Boolean(r.enabled), createdAt: r.created_at, updatedAt: r.updated_at,
+    };
+  }
+
+  async deleteMcpConfig(userId: string, id: string): Promise<boolean> {
+    const res = await this.pool.query(`DELETE FROM mcp_configs WHERE id = $1 AND user_id = $2`, [id, userId]);
+    return (res.rowCount || 0) > 0;
+  }
 }
 
 export class MemoryStore implements Store {
@@ -551,6 +654,7 @@ export class MemoryStore implements Store {
   private oauthCodes = new Map<string, OAuthCodeRecord>();
   private oauthTokens = new Map<string, OAuthTokenRecord & { tokenHash: string }>();
   private tunnels = new Map<string, TunnelRecord>();
+  private mcpConfigs = new Map<string, McpConfigRecord>();
 
   async init(): Promise<void> {}
   async close(): Promise<void> {}
@@ -771,5 +875,57 @@ export class MemoryStore implements Store {
 
   async listUserTunnels(userId: string): Promise<TunnelRecord[]> {
     return [...this.tunnels.values()].filter((t) => t.userId === userId);
+  }
+
+  async listMcpConfigs(userId: string): Promise<McpConfigRecord[]> {
+    return [...this.mcpConfigs.values()].filter((c) => c.userId === userId);
+  }
+
+  async createMcpConfig(
+    userId: string,
+    data: { slug: string; displayName: string; command: string; args: string[]; env: Record<string, string>; enabled?: boolean }
+  ): Promise<McpConfigRecord> {
+    const slug = data.slug.toLowerCase();
+    for (const c of this.mcpConfigs.values()) {
+      if (c.userId === userId && c.slug === slug) throw new Error("Slug already exists");
+    }
+    const now = new Date();
+    const rec: McpConfigRecord = {
+      id: randomId("cfg", 10),
+      userId,
+      slug,
+      displayName: data.displayName,
+      command: data.command,
+      args: data.args,
+      env: data.env,
+      enabled: data.enabled ?? true,
+      createdAt: now,
+      updatedAt: now,
+    };
+    this.mcpConfigs.set(rec.id, rec);
+    return rec;
+  }
+
+  async updateMcpConfig(
+    userId: string,
+    id: string,
+    data: Partial<{ slug: string; displayName: string; command: string; args: string[]; env: Record<string, string>; enabled: boolean }>
+  ): Promise<McpConfigRecord | null> {
+    const cur = this.mcpConfigs.get(id);
+    if (!cur || cur.userId !== userId) return null;
+    if (data.slug !== undefined) cur.slug = data.slug.toLowerCase();
+    if (data.displayName !== undefined) cur.displayName = data.displayName;
+    if (data.command !== undefined) cur.command = data.command;
+    if (data.args !== undefined) cur.args = data.args;
+    if (data.env !== undefined) cur.env = data.env;
+    if (data.enabled !== undefined) cur.enabled = data.enabled;
+    cur.updatedAt = new Date();
+    return cur;
+  }
+
+  async deleteMcpConfig(userId: string, id: string): Promise<boolean> {
+    const cur = this.mcpConfigs.get(id);
+    if (!cur || cur.userId !== userId) return false;
+    return this.mcpConfigs.delete(id);
   }
 }

@@ -1,10 +1,15 @@
 {
-  "name": "@mcp-relay/cli",
+  "name": "slipport",
   "version": "0.1.0",
+  "description": "Connect local MCP servers to Claude, Gemini, and Cursor with built-in OAuth 2.1.",
   "type": "module",
   "bin": {
-    "mcp-relay": "./dist/index.js"
+    "slipport": "./dist/index.js"
   },
+  "files": [
+    "dist",
+    "README.md"
+  ],
   "scripts": {
     "build": "tsc -p tsconfig.json"
   },

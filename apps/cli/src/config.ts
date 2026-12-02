@@ -18,7 +18,7 @@ export interface RelayConfigFile {
   servers: Record<string, LocalServerConfig>;
 }
 
-const CRED_DIR = join(homedir(), ".mcp-relay");
+const CRED_DIR = join(homedir(), ".slipport");
 const CRED_FILE = join(CRED_DIR, "credentials.json");
 
 export function loadCredentials(): Credentials | null {
@@ -35,19 +35,17 @@ export function saveCredentials(creds: Credentials): void {
   writeFileSync(CRED_FILE, JSON.stringify(creds, null, 2), { mode: 0o600 });
 }
 
-export function loadRelayConfig(configPath = "mcp-relay.json"): RelayConfigFile {
+export function tryLoadLocalConfig(configPath = "slipport.json"): RelayConfigFile | null {
   const full = resolve(process.cwd(), configPath);
-  if (!existsSync(full)) {
-    throw new Error(`Config file not found at ${full}. Run \`mcp-relay init\` first.`);
-  }
+  if (!existsSync(full)) return null;
   const parsed = JSON.parse(readFileSync(full, "utf8")) as RelayConfigFile;
   if (!parsed.servers || typeof parsed.servers !== "object") {
-    throw new Error("Invalid mcp-relay.json: missing `servers` object.");
+    throw new Error(`Invalid ${configPath}: missing \`servers\` object.`);
   }
   return parsed;
 }
 
-export function writeSampleRelayConfig(configPath = "mcp-relay.json"): string {
+export function writeSampleConfig(configPath = "slipport.json"): string {
   const full = resolve(process.cwd(), configPath);
   const sample: RelayConfigFile = {
     servers: {

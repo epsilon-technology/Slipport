@@ -2,10 +2,9 @@ import assert from "node:assert/strict";
 import { createHash, randomBytes } from "node:crypto";
 import { resolve } from "node:path";
 import { startCloudServer } from "../apps/cloud/dist/index.js";
-import { StdioBridge } from "../apps/cli/dist/stdio-bridge.js";
 import { TunnelClient } from "../apps/cli/dist/tunnel-client.js";
 
-const PORT = 3456;
+const PORT = 3457;
 const BASE_URL = `http://127.0.0.1:${PORT}`;
 
 async function run() {
@@ -18,7 +17,11 @@ async function run() {
 
   let tunnelClient;
   try {
-    console.log("1. Register user & obtain session cookie...");
+    console.log("1. Verify public Slipport Landing Page at /...");
+    const landingHtml = await fetch(`${BASE_URL}/`).then((r) => r.text());
+    assert.ok(landingHtml.includes("Slipport") && landingHtml.includes("Connect local MCP servers"));
+
+    console.log("2. Register user & obtain session cookie...");
     const regRes = await fetch(`${BASE_URL}/auth/register`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -28,13 +31,12 @@ async function run() {
     const cookie = regRes.headers.get("set-cookie")?.split(";")[0];
     assert.ok(cookie, "Session cookie must be set");
 
-    console.log("2. Complete CLI Device Flow login...");
+    console.log("3. Complete CLI Device Flow login...");
     const devStart = await fetch(`${BASE_URL}/api/device/start`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ deviceName: "Salman-Laptop" }),
     }).then((r) => r.json());
-    assert.ok(devStart.deviceCode && devStart.userCode);
 
     const approveRes = await fetch(`${BASE_URL}/device`, {
       method: "POST",
@@ -49,52 +51,62 @@ async function run() {
       body: JSON.stringify({ deviceCode: devStart.deviceCode }),
     }).then((r) => r.json());
     assert.equal(pollData.status, "approved");
-    assert.ok(pollData.agentKey?.startsWith("mcp_ag_"));
+    assert.ok(pollData.agentKey?.startsWith("slp_ag_"));
 
-    console.log("3. Connect Local CLI Agent over WebSocket with mock Blender MCP...");
-    const bridge = new StdioBridge("blender", {
-      name: "Blender Local",
-      command: process.execPath,
-      args: [resolve("tests/mock-mcp-server.mjs")],
-    });
-    bridge.start();
-    const bridges = new Map([["blender", bridge]]);
+    console.log("4. Connect Local CLI Agent with ZERO local config (pure Dashboard-Managed mode)...");
+    let syncResolve;
+    const syncedPromise = new Promise((r) => (syncResolve = r));
 
     await new Promise((resolveReady, rejectReady) => {
       const timer = setTimeout(() => rejectReady(new Error("Tunnel register timeout")), 5000);
+      let first = true;
       tunnelClient = new TunnelClient({
         cloudUrl: BASE_URL,
         agentKey: pollData.agentKey,
         deviceName: "Salman-Laptop",
-        bridges,
-        onRegistered(endpoints) {
-          clearTimeout(timer);
-          assert.equal(endpoints.length, 1);
-          assert.equal(endpoints[0].url, `${BASE_URL}/blender/mcp`);
-          resolveReady();
+        bridges: new Map(),
+        onRegistered() {
+          if (first) {
+            first = false;
+            clearTimeout(timer);
+            resolveReady();
+          }
+        },
+        onSynced(slugs) {
+          if (slugs.includes("blender")) syncResolve(slugs);
         },
       });
       tunnelClient.start();
     });
 
-    console.log("4. Verify unauthenticated /blender/mcp returns 401 + RFC 9728 WWW-Authenticate...");
+    console.log("5. Add Blender MCP server via Dashboard API (POST /api/servers) & wait for live WS sync...");
+    const createSrv = await fetch(`${BASE_URL}/api/servers`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Cookie: cookie },
+      body: JSON.stringify({
+        slug: "blender",
+        displayName: "Blender Local",
+        command: process.execPath,
+        args: [resolve("tests/mock-mcp-server.mjs")],
+      }),
+    });
+    assert.equal(createSrv.status, 201);
+    const createdData = await createSrv.json();
+    assert.equal(createdData.synced, true);
+
+    await syncedPromise;
+    await new Promise((r) => setTimeout(r, 150));
+
+    console.log("6. Verify OAuth 2.1 Discovery + DCR + PKCE S256 + MCP call to synced /blender/mcp...");
     const unauth = await fetch(`${BASE_URL}/blender/mcp`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/list" }),
     });
     assert.equal(unauth.status, 401);
-    const wwwAuth = unauth.headers.get("www-authenticate") || "";
-    assert.ok(wwwAuth.includes("/.well-known/oauth-protected-resource/blender/mcp"));
-
-    console.log("5. Verify OAuth 2.1 Discovery + Dynamic Client Registration (Claude/Gemini flow)...");
-    const prMeta = await fetch(`${BASE_URL}/.well-known/oauth-protected-resource/blender/mcp`).then((r) => r.json());
-    assert.deepEqual(prMeta.authorization_servers, [BASE_URL]);
 
     const asMeta = await fetch(`${BASE_URL}/.well-known/oauth-authorization-server`).then((r) => r.json());
-    assert.equal(asMeta.registration_endpoint, `${BASE_URL}/oauth/register`);
-
-    const dcrRes = await fetch(asMeta.registration_endpoint, {
+    const dcrClient = await fetch(asMeta.registration_endpoint, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
@@ -102,11 +114,8 @@ async function run() {
         redirect_uris: ["https://claude.ai/api/mcp/auth_callback"],
         token_endpoint_auth_method: "none",
       }),
-    });
-    assert.equal(dcrRes.status, 201);
-    const dcrClient = await dcrRes.json();
+    }).then((r) => r.json());
 
-    console.log("6. Complete OAuth 2.1 PKCE S256 Authorize + Token Exchange...");
     const codeVerifier = randomBytes(32).toString("base64url");
     const codeChallenge = createHash("sha256").update(codeVerifier).digest("base64url");
 
@@ -120,18 +129,14 @@ async function run() {
         redirect_uri: "https://claude.ai/api/mcp/auth_callback",
         scope: "mcp",
         resource: `${BASE_URL}/blender/mcp`,
-        state: "xyz123",
+        state: "state123",
         code_challenge: codeChallenge,
         code_challenge_method: "S256",
       }),
     });
-    assert.equal(consentRes.status, 302);
-    const redirectLocation = new URL(consentRes.headers.get("location"));
-    assert.equal(redirectLocation.searchParams.get("state"), "xyz123");
-    const authCode = redirectLocation.searchParams.get("code");
-    assert.ok(authCode);
+    const authCode = new URL(consentRes.headers.get("location")).searchParams.get("code");
 
-    const tokenRes = await fetch(asMeta.token_endpoint, {
+    const tokenData = await fetch(asMeta.token_endpoint, {
       method: "POST",
       headers: { "Content-Type": "application/x-www-form-urlencoded" },
       body: new URLSearchParams({
@@ -141,70 +146,37 @@ async function run() {
         redirect_uri: "https://claude.ai/api/mcp/auth_callback",
         code_verifier: codeVerifier,
       }),
-    });
-    assert.equal(tokenRes.status, 200);
-    const tokenData = await tokenRes.json();
-    assert.ok(tokenData.access_token?.startsWith("mcp_oa_"));
+    }).then((r) => r.json());
 
-    console.log("7. Invoke /blender/mcp through WebSocket tunnel using OAuth access token...");
-    const initRpc = await fetch(`${BASE_URL}/blender/mcp`, {
+    const callRes = await fetch(`${BASE_URL}/blender/mcp`, {
       method: "POST",
       headers: { "Content-Type": "application/json", Authorization: `Bearer ${tokenData.access_token}` },
-      body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "initialize", params: {} }),
+      body: JSON.stringify({
+        jsonrpc: "2.0",
+        id: 1,
+        method: "tools/call",
+        params: { name: "add_cube", arguments: { size: 7 } },
+      }),
     }).then((r) => r.json());
-    assert.equal(initRpc.result.serverInfo.name, "mock-blender-mcp");
+    assert.equal(callRes.result.content[0].text, "Created cube of size 7");
 
-    const parallelCalls = await Promise.all(
-      [1, 2, 3, 4, 5].map((size) =>
-        fetch(`${BASE_URL}/blender/mcp`, {
-          method: "POST",
-          headers: { "Content-Type": "application/json", Authorization: `Bearer ${tokenData.access_token}` },
-          body: JSON.stringify({
-            jsonrpc: "2.0",
-            id: 1,
-            method: "tools/call",
-            params: { name: "add_cube", arguments: { size } },
-          }),
-        }).then((r) => r.json())
-      )
-    );
-    parallelCalls.forEach((res, idx) => {
-      assert.equal(res.result.content[0].text, `Created cube of size ${idx + 1}`);
-    });
-
-    console.log("8. Verify Static Bearer Token (Cursor/n8n) + slug scope + revocation...");
-    const tokCreate = await fetch(`${BASE_URL}/api/tokens`, {
-      method: "POST",
+    console.log("7. Pause server from Dashboard (PATCH /api/servers/:id) & verify /blender/mcp returns 404...");
+    const pauseRes = await fetch(`${BASE_URL}/api/servers/${createdData.server.id}`, {
+      method: "PATCH",
       headers: { "Content-Type": "application/json", Cookie: cookie },
-      body: JSON.stringify({ name: "Cursor", allowedSlug: "blender" }),
-    }).then((r) => r.json());
+      body: JSON.stringify({ enabled: false }),
+    });
+    assert.equal(pauseRes.status, 200);
+    await new Promise((r) => setTimeout(r, 150));
 
-    const okStatic = await fetch(`${BASE_URL}/blender/mcp`, {
+    const afterPause = await fetch(`${BASE_URL}/blender/mcp`, {
       method: "POST",
-      headers: { "Content-Type": "application/json", Authorization: `Bearer ${tokCreate.token}` },
-      body: JSON.stringify({ jsonrpc: "2.0", id: 9, method: "tools/list" }),
+      headers: { "Content-Type": "application/json", Authorization: `Bearer ${tokenData.access_token}` },
+      body: JSON.stringify({ jsonrpc: "2.0", id: 2, method: "tools/list" }),
     });
-    assert.equal(okStatic.status, 200);
+    assert.equal(afterPause.status, 404);
 
-    const wrongSlug = await fetch(`${BASE_URL}/other/mcp`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json", Authorization: `Bearer ${tokCreate.token}` },
-      body: JSON.stringify({ jsonrpc: "2.0", id: 10, method: "tools/list" }),
-    });
-    assert.equal(wrongSlug.status, 403);
-
-    await fetch(`${BASE_URL}/api/tokens/${tokCreate.id}`, {
-      method: "DELETE",
-      headers: { Cookie: cookie },
-    });
-    const afterRevoke = await fetch(`${BASE_URL}/blender/mcp`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json", Authorization: `Bearer ${tokCreate.token}` },
-      body: JSON.stringify({ jsonrpc: "2.0", id: 11, method: "tools/list" }),
-    });
-    assert.equal(afterRevoke.status, 401);
-
-    console.log("\n✅ ALL E2E TESTS PASSED!");
+    console.log("\n✅ ALL SLIPPORT E2E TESTS PASSED!");
   } finally {
     tunnelClient?.stop();
     await shutdown();

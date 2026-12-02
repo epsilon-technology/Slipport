@@ -1,6 +1,6 @@
 import type { IncomingMessage, Server } from "node:http";
 import { WebSocketServer, type WebSocket, type RawData } from "ws";
-import { AgentToCloudMessageSchema } from "@mcp-relay/protocol";
+import { AgentToCloudMessageSchema, type ManagedServerSpec } from "@mcp-relay/protocol";
 import type { Store } from "../db/store.js";
 import type { AppConfig } from "../config.js";
 import type { TunnelHub } from "../core/tunnel-hub.js";
@@ -53,6 +53,8 @@ function handleAgentConnection(
   config: AppConfig,
   hub: TunnelHub
 ): void {
+  let initialSynced = false;
+
   ws.on("message", async (raw: RawData) => {
     let parsedJson: unknown;
     try {
@@ -71,7 +73,8 @@ function handleAgentConnection(
     const msg = parsed.data;
     if (msg.type === "register") {
       const limitedServers = msg.servers.slice(0, config.maxTunnelsPerUser);
-      hub.registerSession(userId, msg.deviceName, ws, limitedServers);
+      const localOnly = Boolean(msg.localOnly);
+      hub.registerSession(userId, msg.deviceName, ws, limitedServers, localOnly);
       await store.upsertUserTunnels(userId, msg.deviceName, limitedServers);
 
       hub.send(ws, {
@@ -83,6 +86,22 @@ function handleAgentConnection(
           url: `${config.publicUrl}/${s.slug.toLowerCase()}/mcp`,
         })),
       });
+
+      // Push dashboard-managed configs to the CLI on first registration
+      if (!initialSynced && !localOnly) {
+        initialSynced = true;
+        const configs = await store.listMcpConfigs(userId);
+        const specs: ManagedServerSpec[] = configs.slice(0, config.maxTunnelsPerUser).map((c) => ({
+          id: c.id,
+          slug: c.slug,
+          name: c.displayName,
+          command: c.command,
+          args: c.args,
+          env: c.env,
+          enabled: c.enabled,
+        }));
+        hub.send(ws, { type: "sync_servers", servers: specs });
+      }
       return;
     }
 

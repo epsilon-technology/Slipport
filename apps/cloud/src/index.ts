@@ -26,7 +26,7 @@ export async function startCloudServer(overrideConfig?: Partial<AppConfig>) {
 
   app.route("/", createAuthRoutes(store, config));
   app.route("/", createOAuthRoutes(store, config));
-  app.route("/", createDashboardRoutes(store, config));
+  app.route("/", createDashboardRoutes(store, config, hub));
   app.route("/", createMcpRoutes(store, config, hub, rateLimiter));
 
   const server = serve({
@@ -46,15 +46,14 @@ export async function startCloudServer(overrideConfig?: Partial<AppConfig>) {
   return { server, wss, store, hub, config, shutdown };
 }
 
-// Direct CLI execution entrypoint
 const isMain = process.argv[1]?.endsWith("index.js") || process.argv[1]?.endsWith("index.ts");
 if (isMain) {
   startCloudServer()
     .then(({ config }) => {
-      console.log(`[mcp-relay-cloud] Listening on :${config.port} (${config.publicUrl}) [storage=${config.storageMode}]`);
+      console.log(`[slipport-cloud] Listening on :${config.port} (${config.publicUrl}) [storage=${config.storageMode}]`);
     })
     .catch((err) => {
-      console.error("[mcp-relay-cloud] Failed to start:", err);
+      console.error("[slipport-cloud] Failed to start:", err);
       process.exit(1);
     });
 }

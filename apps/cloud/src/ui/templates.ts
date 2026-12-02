@@ -7,62 +7,318 @@ function escapeHtml(str: string): string {
     .replace(/'/g, "&#39;");
 }
 
+const BRAND_MARK = `<svg width="24" height="24" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+  <circle cx="5" cy="5" r="2.2" fill="#d6d3cd"/>
+  <circle cx="12" cy="5" r="2.2" fill="#1c1b18"/>
+  <circle cx="19" cy="5" r="2.2" fill="#2563eb"/>
+  <circle cx="5" cy="12" r="2.2" fill="#1c1b18"/>
+  <circle cx="12" cy="12" r="2.2" fill="#2563eb"/>
+  <circle cx="19" cy="12" r="2.2" fill="#1c1b18"/>
+  <circle cx="5" cy="19" r="2.2" fill="#2563eb"/>
+  <circle cx="12" cy="19" r="2.2" fill="#1c1b18"/>
+  <circle cx="19" cy="19" r="2.2" fill="#d6d3cd"/>
+</svg>`;
+
 function layout(title: string, body: string): string {
   return `<!DOCTYPE html>
-<html lang="en" class="dark">
+<html lang="en">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>${escapeHtml(title)} — MCP Relay</title>
+  <title>${escapeHtml(title)} — Slipport</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
   <script src="https://cdn.tailwindcss.com"></script>
   <style>
-    body { background: #09090b; color: #f4f4f5; font-family: ui-sans-serif, system-ui, -apple-system, sans-serif; }
-    code, pre { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+    :root {
+      --bg-canvas: #f8f7f4;
+      --bg-card: #ffffff;
+      --border-hairline: #e6e4df;
+      --ink-primary: #1c1b18;
+      --ink-muted: #62605b;
+    }
+    body {
+      background: var(--bg-canvas);
+      color: var(--ink-primary);
+      font-family: 'Inter', ui-sans-serif, system-ui, -apple-system, sans-serif;
+      -webkit-font-smoothing: antialiased;
+    }
+    code, pre, .font-mono {
+      font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+    }
+    .card {
+      background: var(--bg-card);
+      border: 1px solid var(--border-hairline);
+      border-radius: 16px;
+      box-shadow: 0 1px 2px rgba(28, 27, 24, 0.03);
+    }
+    .btn-primary {
+      background: #1c1b18;
+      color: #ffffff;
+      transition: background 150ms ease, transform 150ms ease;
+    }
+    .btn-primary:hover { background: #33322d; }
+    .btn-accent {
+      background: #2563eb;
+      color: #ffffff;
+      transition: background 150ms ease;
+    }
+    .btn-accent:hover { background: #1d4ed8; }
+    .btn-secondary {
+      background: #ffffff;
+      color: #1c1b18;
+      border: 1px solid #dcdad4;
+      transition: background 150ms ease, border-color 150ms ease;
+    }
+    .btn-secondary:hover { background: #f3f1ed; border-color: #cbc8c0; }
   </style>
 </head>
-<body class="min-h-screen antialiased">
+<body class="min-h-screen">
   ${body}
 </body>
 </html>`;
 }
 
+export function renderLandingPage(opts: { publicUrl: string; isLoggedIn: boolean }): string {
+  const host = opts.publicUrl.replace(/^https?:\/\//, "");
+  return layout(
+    "Connect Local MCP Servers to Claude & Gemini",
+    `<div class="min-h-screen flex flex-col">
+      <!-- Top Navigation -->
+      <header class="sticky top-0 z-30 bg-[#f8f7f4]/90 backdrop-blur border-b border-[#e6e4df]">
+        <div class="max-w-5xl mx-auto px-6 sm:px-10 h-20 flex items-center justify-between">
+          <a href="/" class="flex items-center gap-3">
+            ${BRAND_MARK}
+            <span class="text-lg font-semibold tracking-tight text-[#1c1b18]">Slipport</span>
+          </a>
+          <nav class="hidden md:flex items-center gap-8 text-sm text-[#62605b]">
+            <a href="#why" class="hover:text-[#1c1b18] transition">Why Slipport</a>
+            <a href="#how" class="hover:text-[#1c1b18] transition">How it works</a>
+            <a href="#security" class="hover:text-[#1c1b18] transition">Security</a>
+          </nav>
+          <div class="flex items-center gap-3">
+            ${
+              opts.isLoggedIn
+                ? `<a href="/dashboard" class="btn-primary text-sm font-medium px-5 py-2.5 rounded-xl">Open Console →</a>`
+                : `<a href="/login" class="text-sm font-medium text-[#62605b] hover:text-[#1c1b18] px-4 py-2.5">Sign in</a>
+                   <a href="/register" class="btn-primary text-sm font-medium px-5 py-2.5 rounded-xl">Start free</a>`
+            }
+          </div>
+        </div>
+      </header>
+
+      <!-- Hero Section -->
+      <main class="flex-1">
+        <section class="max-w-5xl mx-auto px-6 sm:px-10 pt-20 pb-24 sm:pt-28 sm:pb-32">
+          <div class="max-w-3xl">
+            <div class="inline-flex items-center gap-2.5 text-xs font-medium text-[#2563eb] bg-[#eff4ff] border border-[#d6e4ff] px-3.5 py-1.5 rounded-full mb-8">
+              <span class="w-1.5 h-1.5 rounded-full bg-[#2563eb]"></span>
+              Free Beta · Built-in OAuth 2.1 &amp; Dynamic Client Registration
+            </div>
+            <h1 class="text-4xl sm:text-6xl font-semibold tracking-tight leading-[1.08] text-[#1c1b18]">
+              Connect local MCP servers to Claude &amp; Gemini in 60 seconds.
+            </h1>
+            <p class="mt-7 text-lg sm:text-xl leading-relaxed text-[#62605b] max-w-2xl">
+              Expose Blender, Postgres, Filesystem, or any local stdio MCP server behind a clean HTTPS endpoint—managed from a web console with zero port forwarding and automatic OAuth 2.1.
+            </p>
+            <div class="mt-10 flex flex-wrap items-center gap-4">
+              <a href="${opts.isLoggedIn ? "/dashboard" : "/register"}" class="btn-primary text-sm sm:text-base font-medium px-7 py-3.5 rounded-xl">
+                ${opts.isLoggedIn ? "Go to Admin Console" : "Start free — no card required"}
+              </a>
+              <a href="#how" class="btn-secondary text-sm sm:text-base font-medium px-7 py-3.5 rounded-xl">
+                See how it works
+              </a>
+            </div>
+          </div>
+
+          <!-- Terminal Preview -->
+          <div class="mt-16 rounded-2xl bg-[#181816] text-[#e7e5e0] border border-[#2c2b28] shadow-xl overflow-hidden">
+            <div class="px-6 py-4 border-b border-[#2c2b28] flex items-center justify-between">
+              <div class="flex items-center gap-2">
+                <span class="w-3 h-3 rounded-full bg-[#3a3935]"></span>
+                <span class="w-3 h-3 rounded-full bg-[#3a3935]"></span>
+                <span class="w-3 h-3 rounded-full bg-[#3a3935]"></span>
+              </div>
+              <span class="text-xs font-mono text-[#8d8a82]">local machine · outbound wss</span>
+            </div>
+            <div class="p-7 sm:p-9 font-mono text-xs sm:text-sm leading-7 space-y-2 overflow-x-auto">
+              <div><span class="text-[#8d8a82]">$</span> <span class="text-white">npx slipport login --url ${escapeHtml(opts.publicUrl)}</span></div>
+              <div class="text-[#4ade80]">✓ Authenticated as alex@studio.dev</div>
+              <div class="pt-2"><span class="text-[#8d8a82]">$</span> <span class="text-white">npx slipport up</span></div>
+              <div class="text-[#93c5fd]">↻ Synced 2 servers from Slipport Console (blender, postgres)</div>
+              <div class="text-[#4ade80]">✓ https://${escapeHtml(host)}/blender/mcp  <span class="text-[#8d8a82]">(OAuth 2.1 + DCR ready)</span></div>
+              <div class="text-[#4ade80]">✓ https://${escapeHtml(host)}/postgres/mcp <span class="text-[#8d8a82]">(OAuth 2.1 + DCR ready)</span></div>
+            </div>
+          </div>
+
+          <!-- Compatibility Strip -->
+          <div class="mt-14 pt-10 border-t border-[#e6e4df] flex flex-wrap items-center justify-between gap-6">
+            <span class="text-xs uppercase tracking-widest font-medium text-[#8a8780]">Works natively with</span>
+            <div class="flex flex-wrap items-center gap-x-8 gap-y-3 text-sm font-medium text-[#474540]">
+              <span>Claude Web &amp; Mobile</span>
+              <span>Google Gemini</span>
+              <span>ChatGPT</span>
+              <span>Cursor</span>
+              <span>n8n</span>
+            </div>
+          </div>
+        </section>
+
+        <!-- Why Slipport vs Raw Tunnels -->
+        <section id="why" class="border-t border-[#e6e4df] bg-white">
+          <div class="max-w-5xl mx-auto px-6 sm:px-10 py-24 sm:py-28">
+            <div class="max-w-2xl mb-14">
+              <p class="text-xs font-semibold uppercase tracking-widest text-[#2563eb] mb-3">Why not raw tunnels?</p>
+              <h2 class="text-3xl sm:text-4xl font-semibold tracking-tight">Built specifically for Remote MCP auth, not just raw HTTP forwarding.</h2>
+            </div>
+
+            <div class="grid md:grid-cols-2 gap-8">
+              <div class="rounded-2xl border border-[#e6e4df] bg-[#f8f7f4] p-8 sm:p-10">
+                <div class="text-xs font-semibold uppercase tracking-wider text-[#78756e] mb-4">ngrok / cloudflared</div>
+                <h3 class="text-xl font-semibold mb-6">Raw tunnel, DIY auth</h3>
+                <ul class="space-y-4 text-sm text-[#62605b] leading-relaxed">
+                  <li class="flex gap-3"><span class="text-[#a3a098]">✕</span><span>Exposes an unprotected public URL—anyone with the link can invoke tools on your laptop.</span></li>
+                  <li class="flex gap-3"><span class="text-[#a3a098]">✕</span><span>No OAuth 2.1 discovery (<code class="text-xs bg-white px-1.5 py-0.5 rounded border border-[#e6e4df]">/.well-known/*</code>), which Claude &amp; Gemini custom connectors expect.</span></li>
+                  <li class="flex gap-3"><span class="text-[#a3a098]">✕</span><span>Requires editing local JSON configs and restarting processes every time you add a tool.</span></li>
+                </ul>
+              </div>
+
+              <div class="rounded-2xl border-2 border-[#2563eb]/20 bg-[#f7faff] p-8 sm:p-10">
+                <div class="text-xs font-semibold uppercase tracking-wider text-[#2563eb] mb-4">Slipport</div>
+                <h3 class="text-xl font-semibold mb-6">Zero-config MCP gateway</h3>
+                <ul class="space-y-4 text-sm text-[#2c2b28] leading-relaxed">
+                  <li class="flex gap-3"><span class="text-[#16a34a] font-semibold">✓</span><span><strong>Built-in OAuth 2.1 + PKCE + DCR</strong>: paste your URL into Claude or Gemini, click Allow, and you're connected.</span></li>
+                  <li class="flex gap-3"><span class="text-[#16a34a] font-semibold">✓</span><span><strong>Dashboard-managed servers</strong>: add, edit, pause, or delete local MCP servers from the web console with real-time sync.</span></li>
+                  <li class="flex gap-3"><span class="text-[#16a34a] font-semibold">✓</span><span><strong>Static Bearer Tokens included</strong> for Cursor, n8n, and scripts—scoped per server and revocable in one click.</span></li>
+                </ul>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- How it works -->
+        <section id="how" class="border-t border-[#e6e4df]">
+          <div class="max-w-5xl mx-auto px-6 sm:px-10 py-24 sm:py-28">
+            <div class="max-w-2xl mb-14">
+              <p class="text-xs font-semibold uppercase tracking-widest text-[#2563eb] mb-3">How it works</p>
+              <h2 class="text-3xl sm:text-4xl font-semibold tracking-tight">Three steps from localhost to everywhere.</h2>
+            </div>
+
+            <div class="grid md:grid-cols-3 gap-8">
+              <div class="card p-8 sm:p-9">
+                <div class="w-9 h-9 rounded-full bg-[#f2f0ec] text-sm font-semibold flex items-center justify-center mb-6">1</div>
+                <h3 class="text-lg font-semibold mb-3">Start the local agent</h3>
+                <p class="text-sm text-[#62605b] leading-relaxed">Run <code class="text-xs bg-[#f2f0ec] px-1.5 py-0.5 rounded">npx slipport up</code> once. It opens a persistent outbound WebSocket through NAT and firewalls.</p>
+              </div>
+              <div class="card p-8 sm:p-9">
+                <div class="w-9 h-9 rounded-full bg-[#f2f0ec] text-sm font-semibold flex items-center justify-center mb-6">2</div>
+                <h3 class="text-lg font-semibold mb-3">Add servers in Console</h3>
+                <p class="text-sm text-[#62605b] leading-relaxed">Pick a preset (Blender, Filesystem, Postgres) or enter any stdio command. Slipport syncs changes to your laptop in milliseconds.</p>
+              </div>
+              <div class="card p-8 sm:p-9">
+                <div class="w-9 h-9 rounded-full bg-[#f2f0ec] text-sm font-semibold flex items-center justify-center mb-6">3</div>
+                <h3 class="text-lg font-semibold mb-3">Paste into Claude or Gemini</h3>
+                <p class="text-sm text-[#62605b] leading-relaxed">Copy <code class="text-xs bg-[#f2f0ec] px-1.5 py-0.5 rounded">/{slug}/mcp</code>, approve the OAuth 2.1 consent prompt, and call local tools from desktop or mobile.</p>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- Security & Control -->
+        <section id="security" class="border-t border-[#e6e4df] bg-white">
+          <div class="max-w-5xl mx-auto px-6 sm:px-10 py-24 sm:py-28">
+            <div class="max-w-2xl mb-14">
+              <p class="text-xs font-semibold uppercase tracking-widest text-[#2563eb] mb-3">Security &amp; Control</p>
+              <h2 class="text-3xl sm:text-4xl font-semibold tracking-tight">Designed for developers who care about what runs on their machine.</h2>
+            </div>
+
+            <div class="grid sm:grid-cols-2 gap-8">
+              <div class="p-8 rounded-2xl border border-[#e6e4df]">
+                <h3 class="text-base font-semibold mb-2">Zero open inbound ports</h3>
+                <p class="text-sm text-[#62605b] leading-relaxed">Your laptop initiates an outbound TLS WebSocket on port 443. No router port forwarding, no public IP exposure.</p>
+              </div>
+              <div class="p-8 rounded-2xl border border-[#e6e4df]">
+                <h3 class="text-base font-semibold mb-2">OAuth 2.1 with PKCE S256</h3>
+                <p class="text-sm text-[#62605b] leading-relaxed">Full RFC 9728 &amp; RFC 8414 discovery with mandatory S256 PKCE—every AI client authenticates cleanly without shared static URLs.</p>
+              </div>
+              <div class="p-8 rounded-2xl border border-[#e6e4df]">
+                <h3 class="text-base font-semibold mb-2">Transparent local execution</h3>
+                <p class="text-sm text-[#62605b] leading-relaxed">Your terminal prints every synced command verbatim. Prefer local config only? Pass <code class="text-xs bg-[#f2f0ec] px-1.5 py-0.5 rounded">--local-only</code> to disable remote sync.</p>
+              </div>
+              <div class="p-8 rounded-2xl border border-[#e6e4df]">
+                <h3 class="text-base font-semibold mb-2">Instant kill switch</h3>
+                <p class="text-sm text-[#62605b] leading-relaxed">Toggle any MCP server off from the web console or press <code class="text-xs bg-[#f2f0ec] px-1.5 py-0.5 rounded">Ctrl+C</code> locally to sever access immediately.</p>
+              </div>
+            </div>
+
+            <!-- Free Beta CTA -->
+            <div class="mt-20 rounded-3xl bg-[#1c1b18] text-white p-10 sm:p-14 flex flex-col md:flex-row md:items-center justify-between gap-8">
+              <div class="max-w-xl">
+                <div class="text-xs uppercase tracking-widest text-[#93c5fd] font-medium mb-3">Free Beta</div>
+                <h3 class="text-2xl sm:text-3xl font-semibold tracking-tight">Free while in Beta. No credit card required.</h3>
+                <p class="text-sm sm:text-base text-[#b8b5ad] mt-3 leading-relaxed">Includes up to 5 local MCP servers, automatic OAuth 2.1 + DCR, dashboard live sync, and static Bearer tokens.</p>
+              </div>
+              <a href="${opts.isLoggedIn ? "/dashboard" : "/register"}" class="shrink-0 bg-white hover:bg-[#f2f0ec] text-[#1c1b18] font-medium text-sm sm:text-base px-7 py-3.5 rounded-xl text-center transition">
+                ${opts.isLoggedIn ? "Open Console →" : "Create free account →"}
+              </a>
+            </div>
+          </div>
+        </section>
+      </main>
+
+      <footer class="border-t border-[#e6e4df] py-10">
+        <div class="max-w-5xl mx-auto px-6 sm:px-10 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-[#78756e]">
+          <div class="flex items-center gap-2.5">
+            ${BRAND_MARK}
+            <span class="font-medium text-[#1c1b18]">Slipport</span>
+            <span>· Local-to-Remote MCP Gateway</span>
+          </div>
+          <div>Built with OAuth 2.1 + Streamable HTTP</div>
+        </div>
+      </footer>
+    </div>`
+  );
+}
+
 export function renderAuthPage(opts: { mode: "login" | "register"; next?: string; error?: string }): string {
   const isLogin = opts.mode === "login";
-  const nextVal = escapeHtml(opts.next || "/");
+  const nextVal = escapeHtml(opts.next || "/dashboard");
   return layout(
     isLogin ? "Sign In" : "Create Account",
-    `<div class="min-h-screen flex items-center justify-center p-4">
-      <div class="w-full max-w-md bg-zinc-900 border border-zinc-800 rounded-2xl p-8 shadow-xl">
-        <div class="mb-6">
-          <div class="inline-flex items-center gap-2 text-xs font-medium text-sky-400 bg-sky-500/10 border border-sky-500/20 px-2.5 py-1 rounded-full mb-3">
-            MCP Relay · Free MVP
-          </div>
-          <h1 class="text-2xl font-semibold tracking-tight">${isLogin ? "Sign in to MCP Relay" : "Create your free account"}</h1>
-          <p class="text-sm text-zinc-400 mt-1">Expose local MCP servers to Claude, Gemini & Cursor with built-in OAuth 2.1.</p>
+    `<div class="min-h-screen flex flex-col items-center justify-center px-6 py-16">
+      <a href="/" class="flex items-center gap-3 mb-10">
+        ${BRAND_MARK}
+        <span class="text-lg font-semibold tracking-tight">Slipport</span>
+      </a>
+      <div class="w-full max-w-md card p-8 sm:p-10">
+        <div class="mb-8">
+          <h1 class="text-2xl font-semibold tracking-tight">${isLogin ? "Sign in to Slipport" : "Create your free account"}</h1>
+          <p class="text-sm text-[#62605b] mt-2 leading-relaxed">Manage local MCP tunnels for Claude, Gemini &amp; Cursor from one clean console.</p>
         </div>
-        ${opts.error ? `<div class="mb-4 text-sm text-red-300 bg-red-500/10 border border-red-500/30 rounded-lg px-3 py-2">${escapeHtml(opts.error)}</div>` : ""}
-        <form method="POST" action="${isLogin ? "/auth/login" : "/auth/register"}" class="space-y-4">
+        ${opts.error ? `<div class="mb-6 text-sm text-[#b91c1c] bg-[#fef2f2] border border-[#fecaca] rounded-xl px-4 py-3">${escapeHtml(opts.error)}</div>` : ""}
+        <form method="POST" action="${isLogin ? "/auth/login" : "/auth/register"}" class="space-y-5">
           <input type="hidden" name="next" value="${nextVal}" />
           ${!isLogin ? `<div>
-            <label class="block text-xs font-medium text-zinc-300 mb-1">Name</label>
-            <input name="name" required placeholder="Alex Rivera" class="w-full bg-zinc-950 border border-zinc-800 rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-sky-500" />
+            <label class="block text-xs font-medium text-[#474540] mb-2">Full name</label>
+            <input name="name" required placeholder="Alex Rivera" class="w-full bg-[#f8f7f4] border border-[#dcdad4] rounded-xl px-4 py-3 text-sm focus:outline-none focus:bg-white focus:border-[#2563eb]" />
           </div>` : ""}
           <div>
-            <label class="block text-xs font-medium text-zinc-300 mb-1">Email</label>
-            <input type="email" name="email" required placeholder="you@example.com" class="w-full bg-zinc-950 border border-zinc-800 rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-sky-500" />
+            <label class="block text-xs font-medium text-[#474540] mb-2">Email address</label>
+            <input type="email" name="email" required placeholder="you@example.com" class="w-full bg-[#f8f7f4] border border-[#dcdad4] rounded-xl px-4 py-3 text-sm focus:outline-none focus:bg-white focus:border-[#2563eb]" />
           </div>
           <div>
-            <label class="block text-xs font-medium text-zinc-300 mb-1">Password</label>
-            <input type="password" name="password" required minlength="6" placeholder="••••••••" class="w-full bg-zinc-950 border border-zinc-800 rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-sky-500" />
+            <label class="block text-xs font-medium text-[#474540] mb-2">Password</label>
+            <input type="password" name="password" required minlength="6" placeholder="At least 6 characters" class="w-full bg-[#f8f7f4] border border-[#dcdad4] rounded-xl px-4 py-3 text-sm focus:outline-none focus:bg-white focus:border-[#2563eb]" />
           </div>
-          <button type="submit" class="w-full bg-sky-500 hover:bg-sky-400 text-zinc-950 font-medium rounded-lg py-2.5 text-sm transition">
+          <button type="submit" class="w-full btn-primary font-medium rounded-xl py-3.5 text-sm mt-2">
             ${isLogin ? "Sign In" : "Create Free Account"}
           </button>
         </form>
-        <p class="text-xs text-zinc-400 text-center mt-5">
+        <p class="text-xs text-[#62605b] text-center mt-8">
           ${isLogin
-            ? `No account yet? <a href="/register?next=${encodeURIComponent(opts.next || "/")}" class="text-sky-400 hover:underline">Create one free</a>`
-            : `Already have an account? <a href="/login?next=${encodeURIComponent(opts.next || "/")}" class="text-sky-400 hover:underline">Sign in</a>`}
+            ? `New to Slipport? <a href="/register?next=${encodeURIComponent(opts.next || "/dashboard")}" class="text-[#2563eb] font-medium hover:underline">Create a free account</a>`
+            : `Already have an account? <a href="/login?next=${encodeURIComponent(opts.next || "/dashboard")}" class="text-[#2563eb] font-medium hover:underline">Sign in</a>`}
         </p>
       </div>
     </div>`
@@ -82,20 +338,23 @@ export function renderOAuthConsentPage(opts: {
 }): string {
   return layout(
     "Authorize MCP Client",
-    `<div class="min-h-screen flex items-center justify-center p-4">
-      <div class="w-full max-w-md bg-zinc-900 border border-zinc-800 rounded-2xl p-8 shadow-xl">
-        <div class="text-xs font-medium text-sky-400 uppercase tracking-wider mb-2">OAuth 2.1 Authorization</div>
-        <h1 class="text-xl font-semibold">Authorize <span class="text-sky-400">${escapeHtml(opts.clientName)}</span>?</h1>
-        <p class="text-sm text-zinc-400 mt-2">
-          Signed in as <strong class="text-zinc-200">${escapeHtml(opts.userEmail)}</strong>.
-          This AI client is requesting permission to invoke your connected local MCP servers via MCP Relay.
+    `<div class="min-h-screen flex flex-col items-center justify-center px-6 py-16">
+      <div class="flex items-center gap-3 mb-10">
+        ${BRAND_MARK}
+        <span class="text-lg font-semibold tracking-tight">Slipport</span>
+      </div>
+      <div class="w-full max-w-md card p-8 sm:p-10">
+        <div class="text-xs font-semibold text-[#2563eb] uppercase tracking-wider mb-3">OAuth 2.1 Authorization</div>
+        <h1 class="text-2xl font-semibold tracking-tight">Allow <span class="text-[#2563eb]">${escapeHtml(opts.clientName)}</span>?</h1>
+        <p class="text-sm text-[#62605b] mt-3 leading-relaxed">
+          Signed in as <strong class="text-[#1c1b18]">${escapeHtml(opts.userEmail)}</strong>. This AI client is requesting permission to call your connected local MCP servers through Slipport.
         </p>
-        <div class="mt-4 bg-zinc-950 border border-zinc-800 rounded-xl p-3.5 text-xs space-y-1.5 text-zinc-300">
-          <div><span class="text-zinc-500">Scope:</span> <code>${escapeHtml(opts.scope || "mcp")}</code></div>
-          ${opts.resource ? `<div class="break-all"><span class="text-zinc-500">Resource:</span> <code>${escapeHtml(opts.resource)}</code></div>` : ""}
-          <div class="break-all"><span class="text-zinc-500">Redirect:</span> <code>${escapeHtml(opts.redirectUri)}</code></div>
+        <div class="mt-6 bg-[#f8f7f4] border border-[#e6e4df] rounded-xl p-5 text-xs space-y-2.5 text-[#474540]">
+          <div><span class="text-[#8a8780]">Scope:</span> <code class="text-[#1c1b18]">${escapeHtml(opts.scope || "mcp")}</code></div>
+          ${opts.resource ? `<div class="break-all"><span class="text-[#8a8780]">Resource:</span> <code class="text-[#1c1b18]">${escapeHtml(opts.resource)}</code></div>` : ""}
+          <div class="break-all"><span class="text-[#8a8780]">Redirect URI:</span> <code class="text-[#1c1b18]">${escapeHtml(opts.redirectUri)}</code></div>
         </div>
-        <form method="POST" action="/oauth/authorize" class="mt-6 flex gap-3">
+        <form method="POST" action="/oauth/authorize" class="mt-8 flex gap-3.5">
           <input type="hidden" name="client_id" value="${escapeHtml(opts.clientId)}" />
           <input type="hidden" name="redirect_uri" value="${escapeHtml(opts.redirectUri)}" />
           <input type="hidden" name="scope" value="${escapeHtml(opts.scope)}" />
@@ -103,10 +362,10 @@ export function renderOAuthConsentPage(opts: {
           <input type="hidden" name="state" value="${escapeHtml(opts.state)}" />
           <input type="hidden" name="code_challenge" value="${escapeHtml(opts.codeChallenge)}" />
           <input type="hidden" name="code_challenge_method" value="${escapeHtml(opts.codeChallengeMethod)}" />
-          <button type="submit" name="decision" value="deny" class="flex-1 bg-zinc-800 hover:bg-zinc-700 text-zinc-200 font-medium rounded-lg py-2.5 text-sm">
+          <button type="submit" name="decision" value="deny" class="flex-1 btn-secondary font-medium rounded-xl py-3 text-sm">
             Deny
           </button>
-          <button type="submit" name="decision" value="approve" class="flex-1 bg-sky-500 hover:bg-sky-400 text-zinc-950 font-medium rounded-lg py-2.5 text-sm">
+          <button type="submit" name="decision" value="approve" class="flex-1 btn-accent font-medium rounded-xl py-3 text-sm">
             Allow Access
           </button>
         </form>
@@ -118,19 +377,24 @@ export function renderOAuthConsentPage(opts: {
 export function renderDeviceApprovePage(opts: { userEmail: string; userCode?: string; message?: string; error?: string }): string {
   return layout(
     "Authorize CLI Device",
-    `<div class="min-h-screen flex items-center justify-center p-4">
-      <div class="w-full max-w-md bg-zinc-900 border border-zinc-800 rounded-2xl p-8 shadow-xl">
-        <h1 class="text-xl font-semibold">Connect Local CLI Agent</h1>
-        <p class="text-sm text-zinc-400 mt-1">Signed in as <strong class="text-zinc-200">${escapeHtml(opts.userEmail)}</strong>. Enter the code shown in your terminal.</p>
-        ${opts.message ? `<div class="mt-4 text-sm text-emerald-300 bg-emerald-500/10 border border-emerald-500/30 rounded-lg px-3 py-2">${escapeHtml(opts.message)}</div>` : ""}
-        ${opts.error ? `<div class="mt-4 text-sm text-red-300 bg-red-500/10 border border-red-500/30 rounded-lg px-3 py-2">${escapeHtml(opts.error)}</div>` : ""}
-        <form method="POST" action="/device" class="mt-5 space-y-4">
-          <input name="user_code" value="${escapeHtml(opts.userCode || "")}" required placeholder="ABCD-1234" class="w-full text-center tracking-widest uppercase font-mono text-lg bg-zinc-950 border border-zinc-800 rounded-lg px-3 py-3 focus:outline-none focus:border-sky-500" />
-          <button type="submit" class="w-full bg-sky-500 hover:bg-sky-400 text-zinc-950 font-medium rounded-lg py-2.5 text-sm">
+    `<div class="min-h-screen flex flex-col items-center justify-center px-6 py-16">
+      <a href="/dashboard" class="flex items-center gap-3 mb-10">
+        ${BRAND_MARK}
+        <span class="text-lg font-semibold tracking-tight">Slipport</span>
+      </a>
+      <div class="w-full max-w-md card p-8 sm:p-10">
+        <div class="text-xs font-semibold text-[#2563eb] uppercase tracking-wider mb-3">CLI Device Login</div>
+        <h1 class="text-2xl font-semibold tracking-tight">Connect your local machine</h1>
+        <p class="text-sm text-[#62605b] mt-2 leading-relaxed">Signed in as <strong class="text-[#1c1b18]">${escapeHtml(opts.userEmail)}</strong>. Confirm the code shown in your terminal.</p>
+        ${opts.message ? `<div class="mt-6 text-sm text-[#166534] bg-[#f0fdf4] border border-[#bbf7d0] rounded-xl px-4 py-3">${escapeHtml(opts.message)}</div>` : ""}
+        ${opts.error ? `<div class="mt-6 text-sm text-[#b91c1c] bg-[#fef2f2] border border-[#fecaca] rounded-xl px-4 py-3">${escapeHtml(opts.error)}</div>` : ""}
+        <form method="POST" action="/device" class="mt-7 space-y-5">
+          <input name="user_code" value="${escapeHtml(opts.userCode || "")}" required placeholder="ABCD-1234" class="w-full text-center tracking-widest uppercase font-mono text-xl bg-[#f8f7f4] border border-[#dcdad4] rounded-xl px-4 py-4 focus:outline-none focus:bg-white focus:border-[#2563eb]" />
+          <button type="submit" class="w-full btn-primary font-medium rounded-xl py-3.5 text-sm">
             Approve CLI Device
           </button>
         </form>
-        <p class="text-xs text-zinc-500 text-center mt-4"><a href="/" class="hover:text-zinc-300">← Back to Dashboard</a></p>
+        <p class="text-xs text-[#62605b] text-center mt-8"><a href="/dashboard" class="hover:text-[#1c1b18] hover:underline">← Back to Admin Console</a></p>
       </div>
     </div>`
   );
@@ -142,150 +406,548 @@ export function renderDashboardPage(opts: {
   publicUrl: string;
 }): string {
   return layout(
-    "Dashboard",
-    `<div class="max-w-5xl mx-auto px-4 py-8">
-      <header class="flex items-center justify-between border-b border-zinc-800 pb-5 mb-8">
-        <div>
-          <h1 class="text-xl font-semibold tracking-tight">MCP Relay</h1>
-          <p class="text-xs text-zinc-400">${escapeHtml(opts.userName)} · ${escapeHtml(opts.userEmail)}</p>
-        </div>
-        <div class="flex items-center gap-3">
-          <a href="/device" class="text-xs bg-zinc-800 hover:bg-zinc-700 px-3 py-1.5 rounded-lg">Approve CLI Code</a>
-          <form method="POST" action="/auth/logout">
-            <button class="text-xs text-zinc-400 hover:text-zinc-200 px-2 py-1.5">Sign out</button>
-          </form>
+    "Admin Console",
+    `<div class="min-h-screen flex flex-col">
+      <!-- Tailscale-style Top Header -->
+      <header class="bg-white border-b border-[#e6e4df]">
+        <div class="max-w-5xl mx-auto px-6 sm:px-10">
+          <div class="h-18 py-4 flex items-center justify-between gap-4">
+            <div class="flex items-center gap-4">
+              <a href="/dashboard" class="flex items-center gap-3">
+                ${BRAND_MARK}
+                <span class="text-base font-semibold tracking-tight">Slipport</span>
+              </a>
+              <span class="hidden sm:inline-block text-xs text-[#8a8780] bg-[#f4f2ee] px-2.5 py-1 rounded-full">Free Beta</span>
+            </div>
+            <div class="flex items-center gap-4 text-sm">
+              <a href="/home" class="hidden sm:inline text-xs text-[#62605b] hover:text-[#1c1b18]">Landing</a>
+              <a href="/device" class="text-xs font-medium text-[#474540] bg-[#f4f2ee] hover:bg-[#e9e6e0] px-3.5 py-2 rounded-lg transition">Approve CLI</a>
+              <div class="hidden md:flex flex-col text-right">
+                <span class="text-xs font-medium text-[#1c1b18]">${escapeHtml(opts.userName)}</span>
+                <span class="text-[11px] text-[#78756e]">${escapeHtml(opts.userEmail)}</span>
+              </div>
+              <form method="POST" action="/auth/logout">
+                <button class="text-xs text-[#62605b] hover:text-[#1c1b18] px-2 py-1.5">Sign out</button>
+              </form>
+            </div>
+          </div>
+
+          <!-- Horizontal Admin Tabs -->
+          <nav class="flex items-center gap-8 -mb-px text-sm overflow-x-auto">
+            <button data-tab="servers" onclick="switchTab('servers')" class="tab-btn py-3.5 border-b-2 border-[#1c1b18] font-medium text-[#1c1b18] whitespace-nowrap">Servers</button>
+            <button data-tab="tokens" onclick="switchTab('tokens')" class="tab-btn py-3.5 border-b-2 border-transparent text-[#62605b] hover:text-[#1c1b18] whitespace-nowrap">Access Tokens</button>
+            <button data-tab="oauth" onclick="switchTab('oauth')" class="tab-btn py-3.5 border-b-2 border-transparent text-[#62605b] hover:text-[#1c1b18] whitespace-nowrap">OAuth Clients</button>
+            <button data-tab="setup" onclick="switchTab('setup')" class="tab-btn py-3.5 border-b-2 border-transparent text-[#62605b] hover:text-[#1c1b18] whitespace-nowrap">Setup Guide</button>
+          </nav>
         </div>
       </header>
 
-      <section class="bg-zinc-900/70 border border-zinc-800 rounded-2xl p-6 mb-6">
-        <h2 class="text-sm font-semibold text-zinc-200 mb-2">Quickstart (60 seconds)</h2>
-        <p class="text-xs text-zinc-400 mb-3">Run your local MCP servers and expose them securely with OAuth 2.1 for Claude & Gemini:</p>
-        <pre class="bg-zinc-950 border border-zinc-800 rounded-xl p-3.5 text-xs text-sky-300 overflow-x-auto">npx mcp-relay login --url ${escapeHtml(opts.publicUrl)}
-npx mcp-relay init
-npx mcp-relay up</pre>
-      </section>
-
-      <section class="bg-zinc-900/70 border border-zinc-800 rounded-2xl p-6 mb-6">
-        <div class="flex items-center justify-between mb-4">
-          <h2 class="text-sm font-semibold text-zinc-200">Connected Local MCP Servers</h2>
-          <button onclick="loadAll()" class="text-xs text-sky-400 hover:underline">Refresh</button>
+      <!-- Main Spacious Canvas -->
+      <main class="flex-1 max-w-5xl w-full mx-auto px-6 sm:px-10 py-10 sm:py-12 space-y-8">
+        <!-- Live Agent Connection Banner -->
+        <div id="agent-banner" class="card p-6 sm:p-7 flex flex-col sm:flex-row sm:items-center justify-between gap-5">
+          <div class="flex items-start sm:items-center gap-4">
+            <span id="agent-dot" class="mt-1 sm:mt-0 w-3 h-3 rounded-full bg-[#d6d3cd] shrink-0"></span>
+            <div>
+              <div id="agent-title" class="text-sm font-semibold text-[#1c1b18]">Checking local agent status...</div>
+              <div id="agent-subtitle" class="text-xs text-[#62605b] mt-1">Run <code class="bg-[#f4f2ee] px-1.5 py-0.5 rounded">npx slipport up</code> on your computer to sync and expose servers.</div>
+            </div>
+          </div>
+          <div class="flex items-center gap-3">
+            <button onclick="copyText('npx slipport login --url ${escapeHtml(opts.publicUrl)} && npx slipport up', 'Copied CLI command')" class="btn-secondary text-xs font-medium px-4 py-2.5 rounded-xl">Copy CLI Command</button>
+            <button onclick="loadAll()" class="text-xs font-medium text-[#2563eb] hover:underline px-2 py-2">Refresh</button>
+          </div>
         </div>
-        <div id="tunnels-list" class="space-y-2.5 text-sm text-zinc-400">Loading...</div>
-      </section>
 
-      <div class="grid md:grid-cols-2 gap-6">
-        <section class="bg-zinc-900/70 border border-zinc-800 rounded-2xl p-6">
-          <div class="flex items-center justify-between mb-3">
-            <h2 class="text-sm font-semibold text-zinc-200">Static Bearer Tokens</h2>
-            <button onclick="createToken()" class="text-xs bg-sky-500 hover:bg-sky-400 text-zinc-950 font-medium px-2.5 py-1 rounded-lg">+ New Token</button>
+        <!-- TAB 1: SERVERS (Tailscale Machines Console style) -->
+        <section id="tab-servers" class="tab-panel space-y-6">
+          <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+            <div>
+              <h1 class="text-2xl font-semibold tracking-tight">MCP Servers</h1>
+              <p class="text-sm text-[#62605b] mt-1.5">Add and manage local stdio MCP servers here. Changes automatically sync to your connected laptop.</p>
+            </div>
+            <button onclick="openServerModal()" class="btn-primary text-sm font-medium px-5 py-3 rounded-xl shrink-0">
+              + Add MCP Server
+            </button>
           </div>
-          <p class="text-xs text-zinc-500 mb-3">Optional for Cursor / n8n / scripts. Claude & Gemini use OAuth 2.1 automatically.</p>
-          <div id="new-token-box" class="hidden mb-3 bg-emerald-500/10 border border-emerald-500/30 rounded-lg p-3 text-xs text-emerald-200 break-all"></div>
-          <div id="tokens-list" class="space-y-2 text-xs text-zinc-400">Loading...</div>
+
+          <div class="card overflow-hidden">
+            <div id="servers-list" class="divide-y divide-[#eceae5]">
+              <div class="p-10 text-center text-sm text-[#78756e]">Loading servers...</div>
+            </div>
+          </div>
         </section>
 
-        <section class="bg-zinc-900/70 border border-zinc-800 rounded-2xl p-6">
-          <div class="flex items-center justify-between mb-3">
-            <h2 class="text-sm font-semibold text-zinc-200">Manual OAuth Client (Optional)</h2>
-            <button onclick="createOAuthClient()" class="text-xs bg-zinc-800 hover:bg-zinc-700 text-zinc-200 font-medium px-2.5 py-1 rounded-lg">+ Generate</button>
+        <!-- TAB 2: ACCESS TOKENS -->
+        <section id="tab-tokens" class="tab-panel hidden space-y-6">
+          <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+            <div>
+              <h1 class="text-2xl font-semibold tracking-tight">Static Bearer Tokens</h1>
+              <p class="text-sm text-[#62605b] mt-1.5">Optional tokens for Cursor, n8n, or scripts. Claude &amp; Gemini use OAuth 2.1 automatically without manual tokens.</p>
+            </div>
+            <button onclick="openTokenModal()" class="btn-primary text-sm font-medium px-5 py-3 rounded-xl shrink-0">
+              + Generate Token
+            </button>
           </div>
-          <p class="text-xs text-zinc-500 mb-3">Dynamic Client Registration works automatically, or generate static Client ID & Secret for Gemini Advanced Settings.</p>
-          <div id="new-oauth-box" class="hidden mb-3 bg-sky-500/10 border border-sky-500/30 rounded-lg p-3 text-xs text-sky-200 break-all"></div>
-          <div id="oauth-list" class="space-y-2 text-xs text-zinc-400">Loading...</div>
+
+          <div id="new-token-box" class="hidden card p-6 border-[#bbf7d0] bg-[#f0fdf4] space-y-2">
+            <div class="text-xs font-semibold text-[#166534] uppercase tracking-wider">Copy token now — shown only once</div>
+            <div class="flex items-center justify-between gap-4">
+              <code id="new-token-val" class="text-sm font-mono text-[#14532d] break-all"></code>
+              <button onclick="copyText(document.getElementById('new-token-val').textContent, 'Copied Bearer token')" class="btn-secondary text-xs font-medium px-3.5 py-2 rounded-lg shrink-0">Copy</button>
+            </div>
+          </div>
+
+          <div class="card overflow-hidden">
+            <div id="tokens-list" class="divide-y divide-[#eceae5]">
+              <div class="p-10 text-center text-sm text-[#78756e]">Loading tokens...</div>
+            </div>
+          </div>
         </section>
+
+        <!-- TAB 3: OAUTH CLIENTS -->
+        <section id="tab-oauth" class="tab-panel hidden space-y-6">
+          <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+            <div>
+              <h1 class="text-2xl font-semibold tracking-tight">OAuth 2.1 Clients</h1>
+              <p class="text-sm text-[#62605b] mt-1.5">Dynamic Client Registration works automatically for Claude &amp; Gemini. Generate static credentials here only if needed in Advanced Settings.</p>
+            </div>
+            <button onclick="openOAuthModal()" class="btn-primary text-sm font-medium px-5 py-3 rounded-xl shrink-0">
+              + Create OAuth Client
+            </button>
+          </div>
+
+          <div id="new-oauth-box" class="hidden card p-6 border-[#bfdbfe] bg-[#eff6ff] space-y-3">
+            <div class="text-xs font-semibold text-[#1d4ed8] uppercase tracking-wider">Copy Client Secret now — shown only once</div>
+            <div class="text-xs space-y-2 font-mono text-[#1e3a8a] break-all">
+              <div><span class="text-[#60a5fa]">Client ID:</span> <span id="new-oauth-id"></span></div>
+              <div><span class="text-[#60a5fa]">Client Secret:</span> <span id="new-oauth-secret"></span></div>
+            </div>
+          </div>
+
+          <div class="card overflow-hidden">
+            <div id="oauth-list" class="divide-y divide-[#eceae5]">
+              <div class="p-10 text-center text-sm text-[#78756e]">Loading OAuth clients...</div>
+            </div>
+          </div>
+        </section>
+
+        <!-- TAB 4: SETUP GUIDE -->
+        <section id="tab-setup" class="tab-panel hidden space-y-6">
+          <div>
+            <h1 class="text-2xl font-semibold tracking-tight">Quickstart Guide</h1>
+            <p class="text-sm text-[#62605b] mt-1.5">Connect your computer once, then manage everything from the Servers tab.</p>
+          </div>
+
+          <div class="grid gap-6">
+            <div class="card p-7 sm:p-8 space-y-4">
+              <div class="text-xs font-semibold uppercase tracking-wider text-[#2563eb]">Step 1 · Authenticate your laptop</div>
+              <p class="text-sm text-[#62605b]">Run this command in your terminal (or from your cloned repo via <code class="bg-[#f4f2ee] px-1.5 py-0.5 rounded">node apps/cli/dist/index.js</code> before npm publish):</p>
+              <div class="bg-[#181816] text-[#e7e5e0] rounded-xl p-5 font-mono text-xs sm:text-sm flex items-center justify-between gap-4">
+                <span class="overflow-x-auto">npx slipport login --url ${escapeHtml(opts.publicUrl)}</span>
+                <button onclick="copyText('npx slipport login --url ${escapeHtml(opts.publicUrl)}', 'Copied login command')" class="bg-[#2c2b28] hover:bg-[#3d3c38] text-white text-xs px-3 py-1.5 rounded-lg shrink-0">Copy</button>
+              </div>
+            </div>
+
+            <div class="card p-7 sm:p-8 space-y-4">
+              <div class="text-xs font-semibold uppercase tracking-wider text-[#2563eb]">Step 2 · Keep the tunnel running</div>
+              <p class="text-sm text-[#62605b]">Start the agent. No JSON config file required—it automatically pulls your servers from this console:</p>
+              <div class="bg-[#181816] text-[#e7e5e0] rounded-xl p-5 font-mono text-xs sm:text-sm flex items-center justify-between gap-4">
+                <span>npx slipport up</span>
+                <button onclick="copyText('npx slipport up', 'Copied up command')" class="bg-[#2c2b28] hover:bg-[#3d3c38] text-white text-xs px-3 py-1.5 rounded-lg shrink-0">Copy</button>
+              </div>
+            </div>
+
+            <div class="card p-7 sm:p-8 space-y-4">
+              <div class="text-xs font-semibold uppercase tracking-wider text-[#2563eb]">Step 3 · Connect Claude or Gemini</div>
+              <p class="text-sm text-[#62605b] leading-relaxed">
+                Copy any server URL from the <strong>Servers</strong> tab (for example <code class="bg-[#f4f2ee] px-1.5 py-0.5 rounded">${escapeHtml(opts.publicUrl)}/blender/mcp</code>) and paste it into <strong>Claude → Add custom connector</strong> or <strong>Gemini → Connected MCP server</strong>. Click <strong>Allow Access</strong> when prompted.
+              </p>
+            </div>
+          </div>
+        </section>
+      </main>
+    </div>
+
+    <!-- MODAL: ADD / EDIT MCP SERVER -->
+    <div id="server-modal" class="hidden fixed inset-0 z-50 bg-[#1c1b18]/40 backdrop-blur-[2px] flex items-center justify-center p-4 sm:p-6">
+      <div class="bg-white border border-[#e6e4df] rounded-2xl shadow-2xl w-full max-w-lg max-h-[92vh] overflow-y-auto p-7 sm:p-9">
+        <div class="flex items-center justify-between mb-6">
+          <h2 id="server-modal-title" class="text-xl font-semibold tracking-tight">Add MCP Server</h2>
+          <button onclick="closeModal('server-modal')" class="text-[#78756e] hover:text-[#1c1b18] text-xl leading-none px-2">×</button>
+        </div>
+
+        <div class="mb-6">
+          <div class="text-xs font-medium text-[#62605b] mb-2.5">Quick presets</div>
+          <div class="flex flex-wrap gap-2">
+            <button type="button" onclick="applyPreset('blender')" class="btn-secondary text-xs px-3 py-1.5 rounded-lg">Blender</button>
+            <button type="button" onclick="applyPreset('filesystem')" class="btn-secondary text-xs px-3 py-1.5 rounded-lg">Filesystem</button>
+            <button type="button" onclick="applyPreset('postgres')" class="btn-secondary text-xs px-3 py-1.5 rounded-lg">PostgreSQL</button>
+            <button type="button" onclick="applyPreset('github')" class="btn-secondary text-xs px-3 py-1.5 rounded-lg">GitHub</button>
+          </div>
+        </div>
+
+        <form id="server-form" onsubmit="submitServerForm(event)" class="space-y-5">
+          <input type="hidden" id="srv-id" />
+          <div class="grid sm:grid-cols-2 gap-4">
+            <div>
+              <label class="block text-xs font-medium text-[#474540] mb-1.5">URL Slug</label>
+              <input id="srv-slug" required pattern="[a-z0-9][a-z0-9-_]*" placeholder="blender" class="w-full bg-[#f8f7f4] border border-[#dcdad4] rounded-xl px-3.5 py-2.5 text-sm font-mono focus:outline-none focus:bg-white focus:border-[#2563eb]" />
+            </div>
+            <div>
+              <label class="block text-xs font-medium text-[#474540] mb-1.5">Display Name</label>
+              <input id="srv-name" required placeholder="Blender Local" class="w-full bg-[#f8f7f4] border border-[#dcdad4] rounded-xl px-3.5 py-2.5 text-sm focus:outline-none focus:bg-white focus:border-[#2563eb]" />
+            </div>
+          </div>
+
+          <div class="grid sm:grid-cols-3 gap-4">
+            <div>
+              <label class="block text-xs font-medium text-[#474540] mb-1.5">Command</label>
+              <input id="srv-command" required placeholder="uvx" class="w-full bg-[#f8f7f4] border border-[#dcdad4] rounded-xl px-3.5 py-2.5 text-sm font-mono focus:outline-none focus:bg-white focus:border-[#2563eb]" />
+            </div>
+            <div class="sm:col-span-2">
+              <label class="block text-xs font-medium text-[#474540] mb-1.5">Arguments (one per line or space-separated)</label>
+              <input id="srv-args" placeholder="blender-mcp" class="w-full bg-[#f8f7f4] border border-[#dcdad4] rounded-xl px-3.5 py-2.5 text-sm font-mono focus:outline-none focus:bg-white focus:border-[#2563eb]" />
+            </div>
+          </div>
+
+          <div>
+            <label class="block text-xs font-medium text-[#474540] mb-1.5">Environment Variables (optional, KEY=VALUE per line)</label>
+            <textarea id="srv-env" rows="3" placeholder="GITHUB_PERSONAL_ACCESS_TOKEN=ghp_..." class="w-full bg-[#f8f7f4] border border-[#dcdad4] rounded-xl px-3.5 py-2.5 text-xs font-mono focus:outline-none focus:bg-white focus:border-[#2563eb]"></textarea>
+          </div>
+
+          <div id="srv-error" class="hidden text-xs text-[#b91c1c] bg-[#fef2f2] border border-[#fecaca] rounded-xl px-3.5 py-2.5"></div>
+
+          <div class="pt-2 flex items-center justify-end gap-3">
+            <button type="button" onclick="closeModal('server-modal')" class="btn-secondary text-sm font-medium px-5 py-2.5 rounded-xl">Cancel</button>
+            <button type="submit" class="btn-primary text-sm font-medium px-6 py-2.5 rounded-xl">Save &amp; Sync</button>
+          </div>
+        </form>
       </div>
     </div>
 
+    <!-- MODAL: GENERATE STATIC TOKEN -->
+    <div id="token-modal" class="hidden fixed inset-0 z-50 bg-[#1c1b18]/40 backdrop-blur-[2px] flex items-center justify-center p-4 sm:p-6">
+      <div class="bg-white border border-[#e6e4df] rounded-2xl shadow-2xl w-full max-w-md p-7 sm:p-9">
+        <div class="flex items-center justify-between mb-6">
+          <h2 class="text-xl font-semibold tracking-tight">Generate Bearer Token</h2>
+          <button onclick="closeModal('token-modal')" class="text-[#78756e] hover:text-[#1c1b18] text-xl leading-none px-2">×</button>
+        </div>
+        <form onsubmit="submitTokenForm(event)" class="space-y-5">
+          <div>
+            <label class="block text-xs font-medium text-[#474540] mb-1.5">Token Name</label>
+            <input id="tok-name" required placeholder="Cursor Laptop" class="w-full bg-[#f8f7f4] border border-[#dcdad4] rounded-xl px-3.5 py-2.5 text-sm focus:outline-none focus:bg-white focus:border-[#2563eb]" />
+          </div>
+          <div>
+            <label class="block text-xs font-medium text-[#474540] mb-1.5">Allowed Server Slug (* for all)</label>
+            <input id="tok-slug" value="*" required class="w-full bg-[#f8f7f4] border border-[#dcdad4] rounded-xl px-3.5 py-2.5 text-sm font-mono focus:outline-none focus:bg-white focus:border-[#2563eb]" />
+          </div>
+          <div class="pt-2 flex justify-end gap-3">
+            <button type="button" onclick="closeModal('token-modal')" class="btn-secondary text-sm font-medium px-5 py-2.5 rounded-xl">Cancel</button>
+            <button type="submit" class="btn-primary text-sm font-medium px-6 py-2.5 rounded-xl">Generate</button>
+          </div>
+        </form>
+      </div>
+    </div>
+
+    <!-- MODAL: CREATE OAUTH CLIENT -->
+    <div id="oauth-modal" class="hidden fixed inset-0 z-50 bg-[#1c1b18]/40 backdrop-blur-[2px] flex items-center justify-center p-4 sm:p-6">
+      <div class="bg-white border border-[#e6e4df] rounded-2xl shadow-2xl w-full max-w-md p-7 sm:p-9">
+        <div class="flex items-center justify-between mb-6">
+          <h2 class="text-xl font-semibold tracking-tight">Create OAuth Client</h2>
+          <button onclick="closeModal('oauth-modal')" class="text-[#78756e] hover:text-[#1c1b18] text-xl leading-none px-2">×</button>
+        </div>
+        <form onsubmit="submitOAuthForm(event)" class="space-y-5">
+          <div>
+            <label class="block text-xs font-medium text-[#474540] mb-1.5">Client Name</label>
+            <input id="oa-name" required placeholder="Gemini Custom App" class="w-full bg-[#f8f7f4] border border-[#dcdad4] rounded-xl px-3.5 py-2.5 text-sm focus:outline-none focus:bg-white focus:border-[#2563eb]" />
+          </div>
+          <div class="pt-2 flex justify-end gap-3">
+            <button type="button" onclick="closeModal('oauth-modal')" class="btn-secondary text-sm font-medium px-5 py-2.5 rounded-xl">Cancel</button>
+            <button type="submit" class="btn-primary text-sm font-medium px-6 py-2.5 rounded-xl">Create</button>
+          </div>
+        </form>
+      </div>
+    </div>
+
+    <!-- Toast Notification -->
+    <div id="toast" class="hidden fixed bottom-6 right-6 z-50 bg-[#1c1b18] text-white text-xs font-medium px-4 py-3 rounded-xl shadow-lg"></div>
+
     <script>
       const PUBLIC_URL = ${JSON.stringify(opts.publicUrl)};
+      let cachedServers = [];
 
-      async function loadAll() {
-        const [tRes, tokRes, oaRes] = await Promise.all([
-          fetch('/api/tunnels').then(r => r.json()),
-          fetch('/api/tokens').then(r => r.json()),
-          fetch('/api/oauth-clients').then(r => r.json())
-        ]);
+      const PRESETS = {
+        blender: { slug: 'blender', name: 'Blender Local', command: 'uvx', args: 'blender-mcp', env: '' },
+        filesystem: { slug: 'filesystem', name: 'Local Filesystem', command: 'npx', args: '-y @modelcontextprotocol/server-filesystem .', env: '' },
+        postgres: { slug: 'postgres', name: 'PostgreSQL Local', command: 'npx', args: '-y @modelcontextprotocol/server-postgres postgresql://localhost:5432/mydb', env: '' },
+        github: { slug: 'github', name: 'GitHub MCP', command: 'npx', args: '-y @modelcontextprotocol/server-github', env: 'GITHUB_PERSONAL_ACCESS_TOKEN=' }
+      };
 
-        const tEl = document.getElementById('tunnels-list');
-        if (!tRes.tunnels?.length) {
-          tEl.innerHTML = '<div class="text-xs text-zinc-500 py-3">No local MCP servers connected yet. Run <code>npx mcp-relay up</code> on your machine.</div>';
-        } else {
-          tEl.innerHTML = tRes.tunnels.map(t => {
-            const url = PUBLIC_URL + '/' + t.slug + '/mcp';
-            const badge = t.status === 'online'
-              ? '<span class="inline-block w-2 h-2 rounded-full bg-emerald-400 mr-1.5"></span><span class="text-emerald-400">Online</span>'
-              : '<span class="inline-block w-2 h-2 rounded-full bg-zinc-600 mr-1.5"></span><span class="text-zinc-500">Offline</span>';
-            return '<div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 bg-zinc-950 border border-zinc-800 rounded-xl p-3.5">'
-              + '<div><div class="font-medium text-zinc-100">' + t.displayName + ' <span class="text-xs text-zinc-500">(' + t.deviceName + ')</span></div>'
-              + '<div class="text-xs text-sky-400 font-mono mt-0.5">' + url + '</div></div>'
-              + '<div class="flex items-center gap-3 text-xs">' + badge
-              + '<button onclick="navigator.clipboard.writeText(\\'' + url + '\\')" class="bg-zinc-800 hover:bg-zinc-700 text-zinc-200 px-2.5 py-1 rounded-md">Copy URL</button></div></div>';
-          }).join('');
+      function showToast(msg) {
+        const el = document.getElementById('toast');
+        el.textContent = msg;
+        el.classList.remove('hidden');
+        clearTimeout(window.__toastTimer);
+        window.__toastTimer = setTimeout(() => el.classList.add('hidden'), 2400);
+      }
+
+      function copyText(text, label) {
+        navigator.clipboard.writeText(text).then(() => showToast(label || 'Copied to clipboard'));
+      }
+
+      function switchTab(name) {
+        document.querySelectorAll('.tab-panel').forEach(p => p.classList.add('hidden'));
+        document.getElementById('tab-' + name).classList.remove('hidden');
+        document.querySelectorAll('.tab-btn').forEach(b => {
+          const active = b.dataset.tab === name;
+          b.className = 'tab-btn py-3.5 border-b-2 whitespace-nowrap ' + (active
+            ? 'border-[#1c1b18] font-medium text-[#1c1b18]'
+            : 'border-transparent text-[#62605b] hover:text-[#1c1b18]');
+        });
+      }
+
+      function closeModal(id) {
+        document.getElementById(id).classList.add('hidden');
+      }
+
+      function applyPreset(key) {
+        const p = PRESETS[key];
+        if (!p) return;
+        document.getElementById('srv-slug').value = p.slug;
+        document.getElementById('srv-name').value = p.name;
+        document.getElementById('srv-command').value = p.command;
+        document.getElementById('srv-args').value = p.args;
+        document.getElementById('srv-env').value = p.env;
+      }
+
+      function openServerModal(serverId) {
+        document.getElementById('srv-error').classList.add('hidden');
+        const srv = serverId ? cachedServers.find(s => s.id === serverId) : null;
+        document.getElementById('server-modal-title').textContent = srv ? 'Edit MCP Server' : 'Add MCP Server';
+        document.getElementById('srv-id').value = srv ? srv.id : '';
+        document.getElementById('srv-slug').value = srv ? srv.slug : '';
+        document.getElementById('srv-name').value = srv ? srv.displayName : '';
+        document.getElementById('srv-command').value = srv ? srv.command : '';
+        document.getElementById('srv-args').value = srv ? (srv.args || []).join(' ') : '';
+        document.getElementById('srv-env').value = '';
+        document.getElementById('server-modal').classList.remove('hidden');
+      }
+
+      function openTokenModal() {
+        document.getElementById('tok-name').value = '';
+        document.getElementById('tok-slug').value = '*';
+        document.getElementById('token-modal').classList.remove('hidden');
+      }
+
+      function openOAuthModal() {
+        document.getElementById('oa-name').value = '';
+        document.getElementById('oauth-modal').classList.remove('hidden');
+      }
+
+      function parseEnvLines(raw) {
+        const env = {};
+        for (const line of raw.split(/\\r?\\n/)) {
+          const trimmed = line.trim();
+          if (!trimmed || trimmed.startsWith('#')) continue;
+          const eq = trimmed.indexOf('=');
+          if (eq > 0) env[trimmed.slice(0, eq).trim()] = trimmed.slice(eq + 1).trim();
+        }
+        return env;
+      }
+
+      async function submitServerForm(e) {
+        e.preventDefault();
+        const errEl = document.getElementById('srv-error');
+        errEl.classList.add('hidden');
+        const id = document.getElementById('srv-id').value;
+        const argsRaw = document.getElementById('srv-args').value.trim();
+        const args = argsRaw ? argsRaw.split(/\\s+/).filter(Boolean) : [];
+        const envRaw = document.getElementById('srv-env').value.trim();
+
+        const payload = {
+          slug: document.getElementById('srv-slug').value.trim().toLowerCase(),
+          displayName: document.getElementById('srv-name').value.trim(),
+          command: document.getElementById('srv-command').value.trim(),
+          args
+        };
+        if (envRaw || !id) {
+          payload.env = parseEnvLines(envRaw);
         }
 
-        const tokEl = document.getElementById('tokens-list');
-        if (!tokRes.tokens?.length) {
-          tokEl.innerHTML = '<div class="text-zinc-500">No static tokens created.</div>';
-        } else {
-          tokEl.innerHTML = tokRes.tokens.map(tok =>
-            '<div class="flex items-center justify-between bg-zinc-950 border border-zinc-800 rounded-lg px-3 py-2">'
-            + '<div><div class="text-zinc-200">' + tok.name + '</div><div class="text-zinc-500 font-mono">' + tok.tokenPrefix + '… · scope: ' + tok.allowedSlug + '</div></div>'
-            + (tok.revokedAt ? '<span class="text-red-400">Revoked</span>' : '<button onclick="revokeToken(\\'' + tok.id + '\\')" class="text-red-400 hover:underline">Revoke</button>')
-            + '</div>'
-          ).join('');
+        const res = await fetch(id ? '/api/servers/' + id : '/api/servers', {
+          method: id ? 'PATCH' : 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload)
+        });
+        const data = await res.json();
+        if (!res.ok) {
+          errEl.textContent = data.error || 'Failed to save server';
+          errEl.classList.remove('hidden');
+          return;
         }
+        closeModal('server-modal');
+        showToast(data.synced ? 'Saved & synced live to your laptop' : 'Saved (start CLI to sync)');
+        setTimeout(loadAll, 350);
+      }
 
-        const oaEl = document.getElementById('oauth-list');
-        if (!oaRes.clients?.length) {
-          oaEl.innerHTML = '<div class="text-zinc-500">No manual OAuth clients yet.</div>';
-        } else {
-          oaEl.innerHTML = oaRes.clients.map(c =>
-            '<div class="bg-zinc-950 border border-zinc-800 rounded-lg px-3 py-2">'
-            + '<div class="text-zinc-200">' + c.clientName + '</div>'
-            + '<div class="text-zinc-500 font-mono break-all">ID: ' + c.clientId + '</div></div>'
-          ).join('');
+      async function toggleServer(id, enabled) {
+        const res = await fetch('/api/servers/' + id, {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ enabled })
+        });
+        if (res.ok) {
+          showToast(enabled ? 'Server enabled & synced' : 'Server paused');
+          setTimeout(loadAll, 350);
         }
       }
 
-      async function createToken() {
-        const name = prompt('Token name (e.g. Cursor Laptop):', 'Cursor');
-        if (!name) return;
-        const allowedSlug = prompt('Allowed server slug (* for all):', '*') || '*';
+      async function deleteServer(id, slug) {
+        if (!confirm('Remove "' + slug + '" from Slipport?')) return;
+        const res = await fetch('/api/servers/' + id, { method: 'DELETE' });
+        if (res.ok) {
+          showToast('Server removed');
+          setTimeout(loadAll, 350);
+        }
+      }
+
+      async function submitTokenForm(e) {
+        e.preventDefault();
+        const name = document.getElementById('tok-name').value.trim();
+        const allowedSlug = document.getElementById('tok-slug').value.trim() || '*';
         const res = await fetch('/api/tokens', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ name, allowedSlug })
         }).then(r => r.json());
+        closeModal('token-modal');
         if (res.token) {
-          const box = document.getElementById('new-token-box');
-          box.classList.remove('hidden');
-          box.innerHTML = '<strong>Copy now (shown once):</strong><br/><code>' + res.token + '</code>';
+          document.getElementById('new-token-val').textContent = res.token;
+          document.getElementById('new-token-box').classList.remove('hidden');
+          showToast('Bearer token generated');
           loadAll();
         }
       }
 
       async function revokeToken(id) {
         await fetch('/api/tokens/' + id, { method: 'DELETE' });
+        showToast('Token revoked');
         loadAll();
       }
 
-      async function createOAuthClient() {
-        const clientName = prompt('Client label (e.g. Gemini Custom App):', 'Gemini');
-        if (!clientName) return;
+      async function submitOAuthForm(e) {
+        e.preventDefault();
+        const clientName = document.getElementById('oa-name').value.trim();
         const res = await fetch('/api/oauth-clients', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ clientName })
         }).then(r => r.json());
+        closeModal('oauth-modal');
         if (res.clientId) {
-          const box = document.getElementById('new-oauth-box');
-          box.classList.remove('hidden');
-          box.innerHTML = '<strong>Copy Client Secret now (shown once):</strong><br/>Client ID: <code>' + res.clientId + '</code><br/>Client Secret: <code>' + res.clientSecret + '</code>';
+          document.getElementById('new-oauth-id').textContent = res.clientId;
+          document.getElementById('new-oauth-secret').textContent = res.clientSecret;
+          document.getElementById('new-oauth-box').classList.remove('hidden');
+          showToast('OAuth client created');
           loadAll();
         }
       }
 
+      async function loadAll() {
+        const [srvRes, tokRes, oaRes] = await Promise.all([
+          fetch('/api/servers').then(r => r.json()),
+          fetch('/api/tokens').then(r => r.json()),
+          fetch('/api/oauth-clients').then(r => r.json())
+        ]);
+
+        // Update Agent Banner
+        const dot = document.getElementById('agent-dot');
+        const title = document.getElementById('agent-title');
+        const sub = document.getElementById('agent-subtitle');
+        if (srvRes.agent?.connected) {
+          dot.className = 'mt-1 sm:mt-0 w-3 h-3 rounded-full bg-[#16a34a] shrink-0';
+          title.textContent = 'Local Agent Connected · ' + (srvRes.agent.deviceName || 'Your Machine');
+          sub.textContent = srvRes.agent.localOnly
+            ? 'Running in --local-only mode (dashboard remote sync disabled).'
+            : 'Live WebSocket tunnel active. Server changes below sync to your laptop immediately.';
+        } else {
+          dot.className = 'mt-1 sm:mt-0 w-3 h-3 rounded-full bg-[#d6d3cd] shrink-0';
+          title.textContent = 'Local Agent Offline';
+          sub.innerHTML = 'Run <code class="bg-[#f4f2ee] px-1.5 py-0.5 rounded">npx slipport up</code> on your computer to bring your MCP servers online.';
+        }
+
+        // Render Servers
+        cachedServers = srvRes.servers || [];
+        const sEl = document.getElementById('servers-list');
+        if (!cachedServers.length) {
+          sEl.innerHTML = '<div class="p-12 text-center space-y-3">'
+            + '<div class="text-sm font-medium text-[#1c1b18]">No MCP servers configured yet</div>'
+            + '<p class="text-xs text-[#62605b] max-w-md mx-auto">Click <strong>+ Add MCP Server</strong> to add Blender, Filesystem, Postgres, or any custom stdio command. It will sync to your laptop automatically.</p>'
+            + '</div>';
+        } else {
+          sEl.innerHTML = cachedServers.map(s => {
+            const statusHtml = !s.enabled
+              ? '<span class="inline-flex items-center gap-1.5 text-xs font-medium text-[#a16207] bg-[#fefce8] border border-[#fef08a] px-2.5 py-1 rounded-full"><span class="w-1.5 h-1.5 rounded-full bg-[#eab308]"></span>Paused</span>'
+              : s.online
+                ? '<span class="inline-flex items-center gap-1.5 text-xs font-medium text-[#15803d] bg-[#f0fdf4] border border-[#bbf7d0] px-2.5 py-1 rounded-full"><span class="w-1.5 h-1.5 rounded-full bg-[#16a34a]"></span>Online</span>'
+                : '<span class="inline-flex items-center gap-1.5 text-xs font-medium text-[#62605b] bg-[#f4f2ee] border border-[#e6e4df] px-2.5 py-1 rounded-full"><span class="w-1.5 h-1.5 rounded-full bg-[#a8a49c]"></span>Offline</span>';
+
+            const cmdStr = [s.command, ...(s.args || [])].join(' ');
+            const actionsHtml = s.localOnly
+              ? '<span class="text-xs text-[#8a8780]">Local CLI</span>'
+              : '<button onclick="toggleServer(\\'' + s.id + '\\', ' + (!s.enabled) + ')" class="btn-secondary text-xs font-medium px-3 py-1.5 rounded-lg">' + (s.enabled ? 'Pause' : 'Enable') + '</button>'
+                + '<button onclick="openServerModal(\\'' + s.id + '\\')" class="btn-secondary text-xs font-medium px-3 py-1.5 rounded-lg">Edit</button>'
+                + '<button onclick="deleteServer(\\'' + s.id + '\\', \\'' + s.slug + '\\')" class="text-xs font-medium text-[#dc2626] hover:bg-[#fef2f2] px-2.5 py-1.5 rounded-lg">Delete</button>';
+
+            return '<div class="p-6 sm:p-7 flex flex-col lg:flex-row lg:items-center justify-between gap-5 hover:bg-[#fcfbf9] transition">'
+              + '<div class="space-y-2 min-w-0">'
+              + '<div class="flex flex-wrap items-center gap-3">'
+              + '<span class="text-base font-semibold text-[#1c1b18]">' + s.displayName + '</span>'
+              + statusHtml
+              + '</div>'
+              + '<div class="flex flex-wrap items-center gap-2 text-xs">'
+              + '<code class="text-[#2563eb] bg-[#eff4ff] border border-[#dbeafe] px-2.5 py-1 rounded-lg break-all">' + s.url + '</code>'
+              + '<code class="text-[#62605b] bg-[#f4f2ee] px-2.5 py-1 rounded-lg break-all">' + cmdStr + '</code>'
+              + '</div>'
+              + '</div>'
+              + '<div class="flex flex-wrap items-center gap-2.5 shrink-0">'
+              + '<button onclick="copyText(\\'' + s.url + '\\', \\'Copied MCP URL\\')" class="btn-accent text-xs font-medium px-3.5 py-1.5 rounded-lg">Copy URL</button>'
+              + actionsHtml
+              + '</div></div>';
+          }).join('');
+        }
+
+        // Render Tokens
+        const tokens = tokRes.tokens || [];
+        const tEl = document.getElementById('tokens-list');
+        if (!tokens.length) {
+          tEl.innerHTML = '<div class="p-10 text-center text-sm text-[#78756e]">No static tokens created yet.</div>';
+        } else {
+          tEl.innerHTML = tokens.map(tok =>
+            '<div class="p-6 flex items-center justify-between gap-4">'
+            + '<div class="space-y-1"><div class="text-sm font-medium text-[#1c1b18]">' + tok.name + '</div>'
+            + '<div class="text-xs font-mono text-[#78756e]">' + tok.tokenPrefix + '… · scope: ' + tok.allowedSlug + '</div></div>'
+            + (tok.revokedAt ? '<span class="text-xs text-[#dc2626]">Revoked</span>' : '<button onclick="revokeToken(\\'' + tok.id + '\\')" class="text-xs font-medium text-[#dc2626] hover:underline">Revoke</button>')
+            + '</div>'
+          ).join('');
+        }
+
+        // Render OAuth Clients
+        const clients = oaRes.clients || [];
+        const oEl = document.getElementById('oauth-list');
+        if (!clients.length) {
+          oEl.innerHTML = '<div class="p-10 text-center text-sm text-[#78756e]">No manual OAuth clients created. Claude &amp; Gemini register dynamically automatically.</div>';
+        } else {
+          oEl.innerHTML = clients.map(c =>
+            '<div class="p-6 space-y-1.5"><div class="text-sm font-medium text-[#1c1b18]">' + c.clientName + '</div>'
+            + '<div class="text-xs font-mono text-[#62605b] break-all">Client ID: ' + c.clientId + '</div></div>'
+          ).join('');
+        }
+      }
+
       loadAll();
+      setInterval(loadAll, 8000);
     </script>`
   );
 }
