@@ -1,0 +1,98 @@
+import type { IncomingMessage, Server } from "node:http";
+import { WebSocketServer, type WebSocket, type RawData } from "ws";
+import { AgentToCloudMessageSchema } from "@mcp-relay/protocol";
+import type { Store } from "../db/store.js";
+import type { AppConfig } from "../config.js";
+import type { TunnelHub } from "../core/tunnel-hub.js";
+
+export function attachAgentWebSocketServer(
+  server: Server,
+  store: Store,
+  config: AppConfig,
+  hub: TunnelHub
+): WebSocketServer {
+  const wss = new WebSocketServer({ noServer: true });
+
+  server.on("upgrade", async (req: IncomingMessage, socket, head) => {
+    const url = new URL(req.url || "/", `http://${req.headers.host || "localhost"}`);
+    if (url.pathname !== "/agent/connect") {
+      socket.destroy();
+      return;
+    }
+
+    const authHeader = String(req.headers.authorization || "");
+    const rawKey = authHeader.startsWith("Bearer ")
+      ? authHeader.slice(7).trim()
+      : url.searchParams.get("key") || "";
+
+    if (!rawKey) {
+      socket.write("HTTP/1.1 401 Unauthorized\r\n\r\n");
+      socket.destroy();
+      return;
+    }
+
+    const verified = await store.verifyAgentKey(rawKey);
+    if (!verified) {
+      socket.write("HTTP/1.1 401 Unauthorized\r\n\r\n");
+      socket.destroy();
+      return;
+    }
+
+    wss.handleUpgrade(req, socket, head, (ws) => {
+      handleAgentConnection(ws, verified.userId, store, config, hub);
+    });
+  });
+
+  return wss;
+}
+
+function handleAgentConnection(
+  ws: WebSocket,
+  userId: string,
+  store: Store,
+  config: AppConfig,
+  hub: TunnelHub
+): void {
+  ws.on("message", async (raw: RawData) => {
+    let parsedJson: unknown;
+    try {
+      parsedJson = JSON.parse(raw.toString("utf8"));
+    } catch {
+      hub.send(ws, { type: "error", code: "BAD_JSON", message: "Invalid JSON frame" });
+      return;
+    }
+
+    const parsed = AgentToCloudMessageSchema.safeParse(parsedJson);
+    if (!parsed.success) {
+      hub.send(ws, { type: "error", code: "BAD_FRAME", message: "Invalid tunnel protocol message" });
+      return;
+    }
+
+    const msg = parsed.data;
+    if (msg.type === "register") {
+      const limitedServers = msg.servers.slice(0, config.maxTunnelsPerUser);
+      hub.registerSession(userId, msg.deviceName, ws, limitedServers);
+      await store.upsertUserTunnels(userId, msg.deviceName, limitedServers);
+
+      hub.send(ws, {
+        type: "registered",
+        userId,
+        publicUrl: config.publicUrl,
+        endpoints: limitedServers.map((s) => ({
+          slug: s.slug.toLowerCase(),
+          url: `${config.publicUrl}/${s.slug.toLowerCase()}/mcp`,
+        })),
+      });
+      return;
+    }
+
+    hub.handleAgentMessage(userId, msg);
+  });
+
+  ws.on("close", async () => {
+    const removed = hub.unregisterSession(userId, ws);
+    if (removed) {
+      await store.markUserTunnelsOffline(userId);
+    }
+  });
+}

@@ -1,0 +1,16 @@
+{
+  "name": "mcp-relay-saas",
+  "version": "0.1.0",
+  "private": true,
+  "workspaces": [
+    "packages/*",
+    "apps/*"
+  ],
+  "scripts": {
+    "build": "npm run build --workspace=@mcp-relay/protocol && npm run build --workspace=@mcp-relay/cloud && npm run build --workspace=@mcp-relay/cli",
+    "dev:cloud": "npm run dev --workspace=@mcp-relay/cloud",
+    "start:cloud": "npm run start --workspace=@mcp-relay/cloud",
+    "cli": "node apps/cli/dist/index.js",
+    "test:e2e": "node tests/e2e.mjs"
+  }
+}

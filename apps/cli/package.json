@@ -1,0 +1,20 @@
+{
+  "name": "@mcp-relay/cli",
+  "version": "0.1.0",
+  "type": "module",
+  "bin": {
+    "mcp-relay": "./dist/index.js"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json"
+  },
+  "dependencies": {
+    "@mcp-relay/protocol": "0.1.0",
+    "ws": "^8.18.0"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.5",
+    "@types/ws": "^8.5.13",
+    "typescript": "^5.7.3"
+  }
+}

@@ -1,0 +1,37 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-mcprelay}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-mcprelay_secret}
+      POSTGRES_DB: ${POSTGRES_DB:-mcprelay}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-mcprelay} -d ${POSTGRES_DB:-mcprelay}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  cloud:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      PORT: 3000
+      PUBLIC_URL: ${PUBLIC_URL:-http://localhost:3000}
+      DATABASE_URL: postgres://${POSTGRES_USER:-mcprelay}:${POSTGRES_PASSWORD:-mcprelay_secret}@postgres:5432/${POSTGRES_DB:-mcprelay}
+      STORAGE_MODE: postgres
+      SESSION_SECRET: ${SESSION_SECRET:-change-me-in-production}
+      MAX_BODY_BYTES: ${MAX_BODY_BYTES:-4194304}
+      RATE_LIMIT_RPM: ${RATE_LIMIT_RPM:-120}
+    ports:
+      - "${PORT:-3000}:3000"
+
+volumes:
+  pgdata:
