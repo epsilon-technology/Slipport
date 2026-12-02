@@ -1,8 +1,26 @@
 {
   "name": "slipport",
   "version": "0.1.0",
-  "description": "Connect local MCP servers to Claude, Gemini, and Cursor with built-in OAuth 2.1.",
+  "description": "Connect local stdio MCP servers to Claude, Gemini, and Cursor with built-in OAuth 2.1.",
+  "license": "MIT",
   "type": "module",
+  "keywords": [
+    "mcp",
+    "model-context-protocol",
+    "tunnel",
+    "claude",
+    "gemini",
+    "oauth",
+    "cli"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/epsilon-technology/mcp-tunnel.git",
+    "directory": "apps/cli"
+  },
+  "engines": {
+    "node": ">=18"
+  },
   "bin": {
     "slipport": "./dist/index.js"
   },
@@ -11,11 +29,12 @@
     "README.md"
   ],
   "scripts": {
-    "build": "tsc -p tsconfig.json"
+    "build": "tsc -p tsconfig.json",
+    "prepublishOnly": "npm run build"
   },
   "dependencies": {
-    "@mcp-relay/protocol": "0.1.0",
-    "ws": "^8.18.0"
+    "ws": "^8.18.0",
+    "zod": "^3.24.2"
   },
   "devDependencies": {
     "@types/node": "^22.10.5",

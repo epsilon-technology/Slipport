@@ -4,6 +4,8 @@ import { loadCredentials, saveCredentials, tryLoadLocalConfig, writeSampleConfig
 import { StdioBridge } from "./stdio-bridge.js";
 import { TunnelClient } from "./tunnel-client.js";
 
+const DEFAULT_CLOUD_URL = "https://mcp.salmanfikri.my.id";
+
 function getFlag(args: string[], flag: string): string | undefined {
   const idx = args.indexOf(flag);
   if (idx !== -1 && idx + 1 < args.length) return args[idx + 1];
@@ -11,7 +13,7 @@ function getFlag(args: string[], flag: string): string | undefined {
 }
 
 async function cmdLogin(args: string[]): Promise<void> {
-  const cloudUrl = (getFlag(args, "--url") || process.env.SLIPPORT_URL || "http://localhost:3000").replace(/\/+$/, "");
+  const cloudUrl = (getFlag(args, "--url") || process.env.SLIPPORT_URL || DEFAULT_CLOUD_URL).replace(/\/+$/, "");
 
   const startRes = await fetch(`${cloudUrl}/api/device/start`, {
     method: "POST",
@@ -19,7 +21,7 @@ async function cmdLogin(args: string[]): Promise<void> {
     body: JSON.stringify({ deviceName: hostname() }),
   });
   if (!startRes.ok) {
-    throw new Error(`Failed to start device login (${startRes.status})`);
+    throw new Error(`Failed to start device login (${startRes.status}) at ${cloudUrl}`);
   }
   const data = (await startRes.json()) as {
     deviceCode: string;
@@ -61,19 +63,18 @@ function cmdInit(args: string[]): void {
 
 function cmdUp(args: string[]): void {
   const saved = loadCredentials();
-  const cloudUrl = (getFlag(args, "--url") || process.env.SLIPPORT_URL || saved?.cloudUrl || "").replace(/\/+$/, "");
+  const cloudUrl = (getFlag(args, "--url") || process.env.SLIPPORT_URL || saved?.cloudUrl || DEFAULT_CLOUD_URL).replace(/\/+$/, "");
   const agentKey = getFlag(args, "--key") || process.env.SLIPPORT_KEY || saved?.agentKey || "";
   const localOnly = args.includes("--local-only");
   const configPath = getFlag(args, "--config") || "slipport.json";
 
-  if (!cloudUrl || !agentKey) {
-    console.error("Not logged in. Run `npx slipport login --url https://mcp.yourdomain.com` first.");
+  if (!agentKey) {
+    console.error("Not logged in. Run `npx slipport login` first.");
     process.exit(1);
   }
 
   const bridges = new Map<string, StdioBridge>();
 
-  // Optional 1-liner syntax: slipport up <slug> -- <command> [args...]
   const dashIdx = args.indexOf("--");
   if (dashIdx !== -1 && dashIdx + 1 < args.length) {
     const slug = args[0] && !args[0].startsWith("-") ? args[0].toLowerCase() : "default";
@@ -139,10 +140,10 @@ async function main(): Promise<void> {
   console.log(`Slipport CLI (v0.1.0) — Connect local MCP servers to Claude & Gemini
 
 Usage:
-  slipport login [--url https://mcp.yourdomain.com]
-  slipport up    [--local-only] [--config slipport.json]
-  slipport up    <slug> -- <command> [args...]
-  slipport init  [--config slipport.json]
+  npx slipport login [--url https://mcp.salmanfikri.my.id]
+  npx slipport up    [--local-only] [--config slipport.json]
+  npx slipport up    <slug> -- <command> [args...]
+  npx slipport init  [--config slipport.json]
 `);
 }
 

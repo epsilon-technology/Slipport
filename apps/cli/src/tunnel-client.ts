@@ -5,7 +5,7 @@ import {
   type AgentToCloudMessage,
   type ManagedServerSpec,
   type RegisteredServer,
-} from "@mcp-relay/protocol";
+} from "./protocol.js";
 import { StdioBridge } from "./stdio-bridge.js";
 
 export interface TunnelClientOptions {
@@ -104,7 +104,6 @@ export class TunnelClient {
       if (s.enabled) desired.set(s.slug.toLowerCase(), s);
     }
 
-    // Stop removed, disabled, or modified managed servers
     for (const [slug, entry] of [...this.managed.entries()]) {
       const next = desired.get(slug);
       const nextSig = next ? JSON.stringify([next.name, next.command, next.args, next.env]) : "";
@@ -115,7 +114,6 @@ export class TunnelClient {
       }
     }
 
-    // Start newly added or updated managed servers
     for (const [slug, spec] of desired.entries()) {
       if (this.managed.has(slug)) continue;
       const sig = JSON.stringify([spec.name, spec.command, spec.args, spec.env]);
