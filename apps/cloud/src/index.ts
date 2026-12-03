@@ -8,6 +8,7 @@ import { SlidingWindowRateLimiter } from "./core/rate-limit.js";
 import { createAuthRoutes } from "./routes/auth.js";
 import { createOAuthRoutes } from "./routes/oauth.js";
 import { createDashboardRoutes } from "./routes/dashboard.js";
+import { createAdminRoutes } from "./routes/admin.js";
 import { createMcpRoutes } from "./routes/mcp.js";
 import { attachAgentWebSocketServer } from "./routes/ws-agent.js";
 
@@ -27,6 +28,7 @@ export async function startCloudServer(overrideConfig?: Partial<AppConfig>) {
   app.route("/", createAuthRoutes(store, config));
   app.route("/", createOAuthRoutes(store, config));
   app.route("/", createDashboardRoutes(store, config, hub));
+  app.route("/", createAdminRoutes(store, config, hub));
   app.route("/", createMcpRoutes(store, config, hub, rateLimiter));
 
   const server = serve({

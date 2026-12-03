@@ -602,6 +602,7 @@ export function renderDashboardPage(opts: {
   userName: string;
   userEmail: string;
   publicUrl: string;
+  isAdmin?: boolean;
 }): string {
   return layout(
     "Admin Console",
@@ -618,6 +619,7 @@ export function renderDashboardPage(opts: {
               <span class="hidden sm:inline-block text-xs text-[#8a8780] bg-[#f4f2ee] px-2.5 py-1 rounded-full">Free Beta</span>
             </div>
             <div class="flex items-center gap-4 text-sm">
+              ${opts.isAdmin ? `<a href="/admin" class="text-xs font-medium text-[#141413] bg-[#eff4ff] border border-[#dbeafe] text-[#1d4ed8] px-3 py-1.5 rounded-lg hover:bg-[#dbeafe] transition">Admin</a>` : ""}
               <a href="/home" class="hidden sm:inline text-xs text-[#62605b] hover:text-[#1c1b18]">Landing</a>
               <a href="/device" class="text-xs font-medium text-[#474540] bg-[#f4f2ee] hover:bg-[#e9e6e0] px-3.5 py-2 rounded-lg transition">Approve CLI</a>
               <div class="hidden md:flex flex-col text-right">
@@ -1190,6 +1192,210 @@ export function renderDashboardPage(opts: {
 
       loadAll();
       setInterval(loadAll, 8000);
+    </script>`
+  );
+}
+
+
+export function renderAdminPage(opts: {
+  userName: string;
+  userEmail: string;
+  publicUrl: string;
+}): string {
+  return layout(
+    "Owner Admin",
+    `<div class="min-h-screen flex flex-col">
+      <header class="bg-white border-b border-[#e6e4df]">
+        <div class="max-w-5xl mx-auto px-6 sm:px-10 h-18 py-4 flex items-center justify-between gap-4">
+          <div class="flex items-center gap-3.5">
+            <a href="/admin" class="flex items-center gap-3">
+              ${BRAND_MARK}
+              <span class="text-base font-semibold tracking-tight">Slipport</span>
+            </a>
+            <span class="text-[11px] font-semibold uppercase tracking-wider bg-[#141413] text-white px-2.5 py-1 rounded-full">Owner Admin</span>
+          </div>
+          <div class="flex items-center gap-4 text-sm">
+            <a href="/dashboard" class="btn-secondary text-xs font-medium px-3.5 py-2 rounded-lg">User Console</a>
+            <div class="hidden md:flex flex-col text-right">
+              <span class="text-xs font-medium text-[#1c1b18]">${escapeHtml(opts.userName)}</span>
+              <span class="text-[11px] text-[#78756e]">${escapeHtml(opts.userEmail)}</span>
+            </div>
+            <form method="POST" action="/auth/logout">
+              <button class="text-xs text-[#62605b] hover:text-[#1c1b18] px-2 py-1.5">Sign out</button>
+            </form>
+          </div>
+        </div>
+      </header>
+
+      <main class="flex-1 max-w-5xl w-full mx-auto px-6 sm:px-10 py-10 sm:py-12 space-y-10">
+        <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+          <div>
+            <h1 class="text-2xl font-semibold tracking-tight">Platform Overview</h1>
+            <p class="text-sm text-[#62605b] mt-1">Monitor live WebSocket tunnels, registered users, and active OAuth 2.1 grants across ${escapeHtml(opts.publicUrl)}.</p>
+          </div>
+          <button onclick="loadAdmin()" class="btn-secondary text-xs font-medium px-4 py-2.5 rounded-xl shrink-0">Refresh Data</button>
+        </div>
+
+        <!-- 4 KPI Cards -->
+        <div class="grid grid-cols-2 lg:grid-cols-4 gap-5">
+          <div class="card p-6">
+            <div class="text-xs font-medium text-[#62605b]">Total Users</div>
+            <div id="kpi-users" class="text-3xl font-semibold tracking-tight mt-2">—</div>
+          </div>
+          <div class="card p-6">
+            <div class="text-xs font-medium text-[#62605b]">Live Connected Agents</div>
+            <div id="kpi-agents" class="text-3xl font-semibold tracking-tight text-[#16a34a] mt-2">—</div>
+          </div>
+          <div class="card p-6">
+            <div class="text-xs font-medium text-[#62605b]">Configured MCP Servers</div>
+            <div id="kpi-servers" class="text-3xl font-semibold tracking-tight mt-2">—</div>
+          </div>
+          <div class="card p-6">
+            <div class="text-xs font-medium text-[#62605b]">Active OAuth Grants</div>
+            <div id="kpi-oauth" class="text-3xl font-semibold tracking-tight mt-2">—</div>
+          </div>
+        </div>
+
+        <!-- Live WebSocket Tunnels -->
+        <section class="space-y-4">
+          <div class="flex items-center justify-between">
+            <h2 class="text-lg font-semibold tracking-tight">Live WebSocket Tunnels</h2>
+            <span id="uptime-pill" class="text-xs font-mono text-[#78756e]"></span>
+          </div>
+          <div class="card overflow-hidden">
+            <div id="admin-sessions" class="divide-y divide-[#eceae5]">
+              <div class="p-10 text-center text-sm text-[#78756e]">Loading live sessions...</div>
+            </div>
+          </div>
+        </section>
+
+        <!-- Registered Users -->
+        <section class="space-y-4">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <h2 class="text-lg font-semibold tracking-tight">Registered Users</h2>
+            <input id="user-search" oninput="renderUsers()" placeholder="Search by email or name..." class="w-full sm:w-72 bg-white border border-[#dcdad4] rounded-xl px-4 py-2 text-xs focus:outline-none focus:border-[#141413]" />
+          </div>
+          <div class="card overflow-hidden">
+            <div id="admin-users" class="divide-y divide-[#eceae5]">
+              <div class="p-10 text-center text-sm text-[#78756e]">Loading users...</div>
+            </div>
+          </div>
+        </section>
+      </main>
+    </div>
+
+    <div id="toast" class="hidden fixed bottom-6 right-6 z-50 bg-[#141413] text-white text-xs font-medium px-4 py-3 rounded-xl shadow-lg"></div>
+
+    <script>
+      let allUsers = [];
+
+      function showToast(msg) {
+        const el = document.getElementById('toast');
+        el.textContent = msg;
+        el.classList.remove('hidden');
+        clearTimeout(window.__t);
+        window.__t = setTimeout(() => el.classList.add('hidden'), 2400);
+      }
+
+      function fmtUptime(sec) {
+        const h = Math.floor(sec / 3600);
+        const m = Math.floor((sec % 3600) / 60);
+        return h + 'h ' + m + 'm uptime';
+      }
+
+      function renderUsers() {
+        const q = (document.getElementById('user-search').value || '').toLowerCase();
+        const filtered = allUsers.filter(u =>
+          u.email.toLowerCase().includes(q) || u.name.toLowerCase().includes(q)
+        );
+        const uEl = document.getElementById('admin-users');
+        if (!filtered.length) {
+          uEl.innerHTML = '<div class="p-10 text-center text-sm text-[#78756e]">No matching users found.</div>';
+          return;
+        }
+        uEl.innerHTML = filtered.map(u => {
+          const onlineBadge = u.online
+            ? '<span class="inline-flex items-center gap-1.5 text-[11px] font-medium text-[#15803d] bg-[#f0fdf4] border border-[#bbf7d0] px-2.5 py-0.5 rounded-full"><span class="w-1.5 h-1.5 rounded-full bg-[#16a34a]"></span>Online</span>'
+            : '<span class="inline-flex items-center gap-1.5 text-[11px] font-medium text-[#62605b] bg-[#f4f2ee] px-2.5 py-0.5 rounded-full">Offline</span>';
+          const adminBadge = u.isAdmin
+            ? '<span class="text-[11px] font-semibold bg-[#141413] text-white px-2 py-0.5 rounded-full">Admin</span>'
+            : '';
+          const delBtn = u.isAdmin
+            ? ''
+            : '<button onclick="deleteUser(\\'' + u.id + '\\', \\'' + u.email + '\\')" class="text-xs font-medium text-[#dc2626] hover:bg-[#fef2f2] border border-[#fecaca] px-3 py-1.5 rounded-lg">Delete User</button>';
+
+          return '<div class="p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4 hover:bg-[#fcfbf9]">'
+            + '<div class="space-y-1.5">'
+            + '<div class="flex flex-wrap items-center gap-2.5">'
+            + '<span class="text-sm font-semibold text-[#1c1b18]">' + u.name + '</span>'
+            + onlineBadge + adminBadge
+            + '</div>'
+            + '<div class="text-xs text-[#62605b]">' + u.email + ' · <span class="font-mono">' + u.serversCount + ' servers</span> · <span class="font-mono">' + u.activeOAuthCount + ' OAuth</span> · <span class="font-mono">' + u.apiTokensCount + ' tokens</span></div>'
+            + '</div>'
+            + '<div class="flex items-center gap-3 shrink-0">' + delBtn + '</div>'
+            + '</div>';
+        }).join('');
+      }
+
+      async function disconnectAgent(userId, email) {
+        if (!confirm('Force disconnect CLI agent for ' + email + '?')) return;
+        const res = await fetch('/api/admin/sessions/' + userId + '/disconnect', { method: 'POST' });
+        if (res.ok) {
+          showToast('Agent disconnected');
+          loadAdmin();
+        }
+      }
+
+      async function deleteUser(userId, email) {
+        if (!confirm('Permanently delete user ' + email + ' and all their configs/tokens?')) return;
+        const res = await fetch('/api/admin/users/' + userId, { method: 'DELETE' });
+        if (res.ok) {
+          showToast('User deleted');
+          loadAdmin();
+        }
+      }
+
+      async function loadAdmin() {
+        const res = await fetch('/api/admin/overview');
+        if (!res.ok) return;
+        const data = await res.json();
+
+        document.getElementById('kpi-users').textContent = data.stats.totalUsers;
+        document.getElementById('kpi-agents').textContent = data.stats.onlineAgents;
+        document.getElementById('kpi-servers').textContent = data.stats.totalServers;
+        document.getElementById('kpi-oauth').textContent = data.stats.totalActiveOAuth;
+        document.getElementById('uptime-pill').textContent = fmtUptime(data.stats.uptimeSeconds || 0);
+
+        const sEl = document.getElementById('admin-sessions');
+        if (!data.sessions.length) {
+          sEl.innerHTML = '<div class="p-10 text-center text-sm text-[#78756e]">No local CLI agents connected right now.</div>';
+        } else {
+          sEl.innerHTML = data.sessions.map(s => {
+            const tags = s.servers.map(srv =>
+              srv.status === 'error'
+                ? '<span class="text-xs font-mono text-[#b91c1c] bg-[#fef2f2] border border-[#fecaca] px-2.5 py-1 rounded-lg">' + srv.slug + ' (error)</span>'
+                : '<span class="text-xs font-mono text-[#15803d] bg-[#f0fdf4] border border-[#bbf7d0] px-2.5 py-1 rounded-lg">/' + srv.slug + '/mcp</span>'
+            ).join(' ');
+            return '<div class="p-6 flex flex-col lg:flex-row lg:items-center justify-between gap-4">'
+              + '<div class="space-y-2">'
+              + '<div class="flex flex-wrap items-center gap-2.5">'
+              + '<span class="w-2.5 h-2.5 rounded-full bg-[#16a34a]"></span>'
+              + '<span class="text-sm font-semibold">' + s.userEmail + '</span>'
+              + '<span class="text-xs text-[#62605b]">(' + s.deviceName + ')</span>'
+              + '</div>'
+              + '<div class="flex flex-wrap gap-2">' + (tags || '<span class="text-xs text-[#8a8780]">No active servers</span>') + '</div>'
+              + '</div>'
+              + '<button onclick="disconnectAgent(\\'' + s.userId + '\\', \\'' + s.userEmail + '\\')" class="text-xs font-medium text-[#dc2626] hover:bg-[#fef2f2] border border-[#fecaca] px-3.5 py-2 rounded-lg shrink-0">Disconnect Agent</button>'
+              + '</div>';
+          }).join('');
+        }
+
+        allUsers = data.users || [];
+        renderUsers();
+      }
+
+      loadAdmin();
+      setInterval(loadAdmin, 10000);
     </script>`
   );
 }

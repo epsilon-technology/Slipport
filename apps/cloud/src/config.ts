@@ -13,6 +13,7 @@ export interface AppConfig {
   googleClientId: string;
   googleClientSecret: string;
   demoVideoUrl: string;
+  adminEmails: string[];
 }
 
 export function loadConfig(): AppConfig {
@@ -37,5 +38,6 @@ export function loadConfig(): AppConfig {
     googleClientId: (process.env.GOOGLE_CLIENT_ID || "").trim(),
     googleClientSecret: (process.env.GOOGLE_CLIENT_SECRET || "").trim(),
     demoVideoUrl: (process.env.DEMO_VIDEO_URL || "").trim(),
+    adminEmails: (process.env.ADMIN_EMAILS || "").split(",").map((e) => e.trim().toLowerCase()).filter(Boolean),
   };
 }

@@ -117,6 +117,20 @@ export class TunnelHub {
     return this.sessions.get(userId);
   }
 
+  listSessions(): TunnelSession[] {
+    return [...this.sessions.values()];
+  }
+
+  disconnectUser(userId: string, reason = "Disconnected by administrator"): boolean {
+    const session = this.sessions.get(userId);
+    if (!session) return false;
+    this.sessions.delete(userId);
+    if (session.ws.readyState === session.ws.OPEN || session.ws.readyState === session.ws.CONNECTING) {
+      session.ws.close(4001, reason);
+    }
+    return true;
+  }
+
   handleAgentMessage(userId: string, msg: AgentToCloudMessage): void {
     const session = this.sessions.get(userId);
     if (session) {

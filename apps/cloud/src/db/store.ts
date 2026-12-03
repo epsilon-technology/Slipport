@@ -99,6 +99,23 @@ export interface McpConfigRecord {
   updatedAt: Date;
 }
 
+export interface AdminUserSummary {
+  id: string;
+  email: string;
+  name: string;
+  createdAt: Date;
+  serversCount: number;
+  activeOAuthCount: number;
+  apiTokensCount: number;
+}
+
+export interface AdminStats {
+  totalUsers: number;
+  totalServers: number;
+  totalActiveOAuth: number;
+  totalApiTokens: number;
+}
+
 export interface Store {
   init(): Promise<void>;
   close(): Promise<void>;
@@ -147,6 +164,10 @@ export interface Store {
   createMcpConfig(userId: string, data: { slug: string; displayName: string; command: string; args: string[]; env: Record<string, string>; enabled?: boolean }): Promise<McpConfigRecord>;
   updateMcpConfig(userId: string, id: string, data: Partial<{ slug: string; displayName: string; command: string; args: string[]; env: Record<string, string>; enabled: boolean }>): Promise<McpConfigRecord | null>;
   deleteMcpConfig(userId: string, id: string): Promise<boolean>;
+
+  getAdminStats(): Promise<AdminStats>;
+  listAllUsersAdmin(): Promise<AdminUserSummary[]>;
+  deleteUser(userId: string): Promise<boolean>;
 }
 
 const BOOTSTRAP_SQL = `
@@ -644,6 +665,50 @@ export class PostgresStore implements Store {
     const res = await this.pool.query(`DELETE FROM mcp_configs WHERE id = $1 AND user_id = $2`, [id, userId]);
     return (res.rowCount || 0) > 0;
   }
+
+  async getAdminStats(): Promise<AdminStats> {
+    const [u, s, oa, tk] = await Promise.all([
+      this.pool.query(`SELECT COUNT(*)::int AS c FROM users`),
+      this.pool.query(`SELECT COUNT(*)::int AS c FROM mcp_configs`),
+      this.pool.query(`SELECT COUNT(*)::int AS c FROM oauth_tokens WHERE revoked_at IS NULL AND expires_at > NOW()`),
+      this.pool.query(`SELECT COUNT(*)::int AS c FROM api_tokens WHERE revoked_at IS NULL`),
+    ]);
+    return {
+      totalUsers: u.rows[0]?.c || 0,
+      totalServers: s.rows[0]?.c || 0,
+      totalActiveOAuth: oa.rows[0]?.c || 0,
+      totalApiTokens: tk.rows[0]?.c || 0,
+    };
+  }
+
+  async listAllUsersAdmin(): Promise<AdminUserSummary[]> {
+    const res = await this.pool.query(`
+      SELECT
+        u.id,
+        u.email,
+        u.name,
+        u.created_at,
+        (SELECT COUNT(*)::int FROM mcp_configs m WHERE m.user_id = u.id) AS servers_count,
+        (SELECT COUNT(*)::int FROM oauth_tokens o WHERE o.user_id = u.id AND o.revoked_at IS NULL AND o.expires_at > NOW()) AS oauth_count,
+        (SELECT COUNT(*)::int FROM api_tokens t WHERE t.user_id = u.id AND t.revoked_at IS NULL) AS tokens_count
+      FROM users u
+      ORDER BY u.created_at DESC
+    `);
+    return res.rows.map((r) => ({
+      id: r.id,
+      email: r.email,
+      name: r.name,
+      createdAt: r.created_at,
+      serversCount: r.servers_count || 0,
+      activeOAuthCount: r.oauth_count || 0,
+      apiTokensCount: r.tokens_count || 0,
+    }));
+  }
+
+  async deleteUser(userId: string): Promise<boolean> {
+    const res = await this.pool.query(`DELETE FROM users WHERE id = $1`, [userId]);
+    return (res.rowCount || 0) > 0;
+  }
 }
 
 export class MemoryStore implements Store {
@@ -929,5 +994,42 @@ export class MemoryStore implements Store {
     const cur = this.mcpConfigs.get(id);
     if (!cur || cur.userId !== userId) return false;
     return this.mcpConfigs.delete(id);
+  }
+
+  async getAdminStats(): Promise<AdminStats> {
+    const now = Date.now();
+    return {
+      totalUsers: this.users.size,
+      totalServers: this.mcpConfigs.size,
+      totalActiveOAuth: [...this.oauthTokens.values()].filter((t) => !t.revokedAt && t.expiresAt.getTime() > now).length,
+      totalApiTokens: [...this.apiTokens.values()].filter((t) => !t.revokedAt).length,
+    };
+  }
+
+  async listAllUsersAdmin(): Promise<AdminUserSummary[]> {
+    const now = Date.now();
+    return [...this.users.values()]
+      .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime())
+      .map((u) => ({
+        id: u.id,
+        email: u.email,
+        name: u.name,
+        createdAt: u.createdAt,
+        serversCount: [...this.mcpConfigs.values()].filter((c) => c.userId === u.id).length,
+        activeOAuthCount: [...this.oauthTokens.values()].filter((t) => t.userId === u.id && !t.revokedAt && t.expiresAt.getTime() > now).length,
+        apiTokensCount: [...this.apiTokens.values()].filter((t) => t.userId === u.id && !t.revokedAt).length,
+      }));
+  }
+
+  async deleteUser(userId: string): Promise<boolean> {
+    const existed = this.users.delete(userId);
+    if (!existed) return false;
+    for (const [k, s] of this.sessions.entries()) if (s.userId === userId) this.sessions.delete(k);
+    for (const [k, v] of this.agentKeys.entries()) if (v.userId === userId) this.agentKeys.delete(k);
+    for (const [k, v] of this.apiTokens.entries()) if (v.userId === userId) this.apiTokens.delete(k);
+    for (const [k, v] of this.oauthTokens.entries()) if (v.userId === userId) this.oauthTokens.delete(k);
+    for (const [k, v] of this.tunnels.entries()) if (v.userId === userId) this.tunnels.delete(k);
+    for (const [k, v] of this.mcpConfigs.entries()) if (v.userId === userId) this.mcpConfigs.delete(k);
+    return true;
   }
 }

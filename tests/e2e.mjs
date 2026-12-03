@@ -18,6 +18,7 @@ async function run() {
     githubClientSecret: "gh_test_secret",
     googleClientId: "gg_test_id",
     googleClientSecret: "gg_test_secret",
+    adminEmails: ["salman@example.com"],
   });
 
   let tunnelClient;
@@ -240,6 +241,40 @@ async function run() {
     const brokenEntry = srvList.servers.find((s) => s.slug === "broken");
     assert.equal(brokenEntry.runtimeStatus, "error");
     assert.ok(brokenEntry.lastError && brokenEntry.lastError.includes("definitely_missing_binary_xyz_999"));
+
+
+    console.log("12. Verify Owner Admin Dashboard (/admin) access control, live session disconnect, and user deletion...");
+    const normalReg = await fetch(`${BASE_URL}/auth/register`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ email: "member@example.com", name: "Member", password: "password123" }),
+    });
+    assert.equal(normalReg.status, 201);
+    const memberCookie = normalReg.headers.get("set-cookie")?.split(";")[0];
+
+    const forbiddenAdmin = await fetch(`${BASE_URL}/api/admin/overview`, { headers: { Cookie: memberCookie } });
+    assert.equal(forbiddenAdmin.status, 403);
+
+    const adminPage = await fetch(`${BASE_URL}/admin`, { headers: { Cookie: cookie } });
+    assert.equal(adminPage.status, 200);
+    const adminOverview = await fetch(`${BASE_URL}/api/admin/overview`, { headers: { Cookie: cookie } }).then((r) => r.json());
+    assert.equal(adminOverview.stats.totalUsers, 2);
+    assert.equal(adminOverview.stats.onlineAgents, 1);
+
+    const memberUser = adminOverview.users.find((u) => u.email === "member@example.com");
+    assert.ok(memberUser);
+    const delUserRes = await fetch(`${BASE_URL}/api/admin/users/${memberUser.id}`, {
+      method: "DELETE",
+      headers: { Cookie: cookie },
+    });
+    assert.equal(delUserRes.status, 200);
+
+    const adminUser = adminOverview.users.find((u) => u.email === "salman@example.com");
+    const discRes = await fetch(`${BASE_URL}/api/admin/sessions/${adminUser.id}/disconnect`, {
+      method: "POST",
+      headers: { Cookie: cookie },
+    });
+    assert.equal(discRes.status, 200);
 
     console.log("\n✅ ALL SLIPPORT E2E TESTS PASSED!");
   } finally {

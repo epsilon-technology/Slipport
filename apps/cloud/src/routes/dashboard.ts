@@ -7,6 +7,7 @@ import type { TunnelHub } from "../core/tunnel-hub.js";
 import { randomToken, sha256Hex } from "../core/crypto.js";
 import { getCurrentUser, SESSION_COOKIE } from "./auth.js";
 import { FAVICON_SVG, renderDashboardPage, renderLandingPage } from "../ui/templates.js";
+import { isAdminEmail } from "./admin.js";
 
 const SLUG_RE = /^[a-z0-9][a-z0-9-_]{0,62}$/;
 
@@ -54,6 +55,7 @@ export function createDashboardRoutes(store: Store, config: AppConfig, hub: Tunn
         userName: user.name,
         userEmail: user.email,
         publicUrl: config.publicUrl,
+        isAdmin: isAdminEmail(user.email, config),
       })
     );
   });
