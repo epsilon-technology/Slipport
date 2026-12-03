@@ -1171,7 +1171,7 @@ export function renderDashboardPage(opts: {
               '<div class="p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">'
               + '<div class="space-y-1"><div class="text-sm font-medium text-[#1c1b18]">' + g.clientName + '</div>'
               + '<div class="text-xs font-mono text-[#78756e] break-all">' + (g.resource || 'All MCP servers') + ' · scope: ' + g.scope + '</div></div>'
-              + '<button onclick="revokeOAuthGrant(\'' + g.id + '\')" class="text-xs font-medium text-[#dc2626] hover:bg-[#fef2f2] border border-[#fecaca] px-3.5 py-1.5 rounded-lg shrink-0">Revoke Access</button>'
+              + '<button onclick="revokeOAuthGrant(\\'' + g.id + '\\')" class="text-xs font-medium text-[#dc2626] hover:bg-[#fef2f2] border border-[#fecaca] px-3.5 py-1.5 rounded-lg shrink-0">Revoke Access</button>'
               + '</div>'
             ).join('');
           }

@@ -3,6 +3,8 @@ import { createHash, randomBytes } from "node:crypto";
 import { resolve } from "node:path";
 import { startCloudServer } from "../apps/cloud/dist/index.js";
 import { encryptEnvMap, decryptEnvMap } from "../apps/cloud/dist/core/crypto.js";
+import { renderDashboardPage, renderAdminPage, renderLandingPage } from "../apps/cloud/dist/ui/templates.js";
+import vm from "node:vm";
 import { TunnelClient } from "../apps/cli/dist/tunnel-client.js";
 
 const PORT = 3457;
@@ -275,6 +277,18 @@ async function run() {
       headers: { Cookie: cookie },
     });
     assert.equal(discRes.status, 200);
+
+
+    console.log("13. Verify all inline <script> blocks in Landing, Dashboard, and Admin HTML parse cleanly...");
+    for (const html of [
+      renderLandingPage({ publicUrl: BASE_URL, isLoggedIn: false }),
+      renderDashboardPage({ userName: "Salman", userEmail: "salman@example.com", publicUrl: BASE_URL, isAdmin: true }),
+      renderAdminPage({ userName: "Salman", userEmail: "salman@example.com", publicUrl: BASE_URL }),
+    ]) {
+      for (const m of html.matchAll(/<script>([\s\S]*?)<\/script>/g)) {
+        new vm.Script(m[1]);
+      }
+    }
 
     console.log("\n✅ ALL SLIPPORT E2E TESTS PASSED!");
   } finally {
