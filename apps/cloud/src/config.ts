@@ -11,6 +11,7 @@ export interface AppConfig {
   githubClientSecret: string;
   googleClientId: string;
   googleClientSecret: string;
+  demoVideoUrl: string;
 }
 
 export function loadConfig(): AppConfig {
@@ -33,5 +34,6 @@ export function loadConfig(): AppConfig {
     githubClientSecret: (process.env.GITHUB_CLIENT_SECRET || "").trim(),
     googleClientId: (process.env.GOOGLE_CLIENT_ID || "").trim(),
     googleClientSecret: (process.env.GOOGLE_CLIENT_SECRET || "").trim(),
+    demoVideoUrl: (process.env.DEMO_VIDEO_URL || "").trim(),
   };
 }

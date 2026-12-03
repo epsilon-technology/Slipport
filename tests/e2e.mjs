@@ -23,7 +23,7 @@ async function run() {
   try {
     console.log("1. Verify public Slipport Landing Page at /...");
     const landingHtml = await fetch(`${BASE_URL}/`).then((r) => r.text());
-    assert.ok(landingHtml.includes("Slipport") && landingHtml.includes("Connect local MCP servers"));
+    assert.ok(landingHtml.includes("Slipport") && landingHtml.includes("Turn local MCP servers into secure remote endpoints"));
 
     console.log("2. Register user & obtain session cookie...");
     const regRes = await fetch(`${BASE_URL}/auth/register`, {

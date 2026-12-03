@@ -80,21 +80,117 @@ function layout(title: string, body: string): string {
 </html>`;
 }
 
-export function renderLandingPage(opts: { publicUrl: string; isLoggedIn: boolean }): string {
+export function renderLandingPage(opts: {
+  publicUrl: string;
+  isLoggedIn: boolean;
+  demoVideoUrl?: string;
+}): string {
   const host = opts.publicUrl.replace(/^https?:\/\//, "");
+  const videoUrl = (opts.demoVideoUrl || "").trim();
+  const isDirectVideo = /\.(mp4|webm|ogg)(\?.*)?$/i.test(videoUrl);
+
+  const demoBodyHtml = videoUrl
+    ? isDirectVideo
+      ? `<div class="aspect-video bg-[#141412] w-full">
+          <video class="w-full h-full object-cover" src="${escapeHtml(videoUrl)}" controls playsinline preload="metadata"></video>
+        </div>`
+      : `<div class="aspect-video bg-[#141412] w-full">
+          <iframe class="w-full h-full border-0" src="${escapeHtml(videoUrl)}" title="Slipport Demo Video" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" allowfullscreen></iframe>
+        </div>`
+    : `<div class="bg-[#151513] text-[#e7e5e0] p-7 sm:p-11">
+        <!-- Interactive Scene Switcher -->
+        <div class="flex flex-wrap items-center justify-between gap-4 pb-6 mb-7 border-b border-[#272622]">
+          <div class="flex flex-wrap items-center gap-2">
+            <button type="button" onclick="setDemoScene(0)" id="demo-tab-0" class="demo-tab text-xs font-medium px-3.5 py-2 rounded-lg bg-white text-[#1c1b18] transition">1. Run CLI</button>
+            <button type="button" onclick="setDemoScene(1)" id="demo-tab-1" class="demo-tab text-xs font-medium px-3.5 py-2 rounded-lg text-[#a3a098] hover:text-white transition">2. Add in Console</button>
+            <button type="button" onclick="setDemoScene(2)" id="demo-tab-2" class="demo-tab text-xs font-medium px-3.5 py-2 rounded-lg text-[#a3a098] hover:text-white transition">3. Connect Claude &amp; Gemini</button>
+          </div>
+          <button type="button" onclick="toggleDemoPlay()" id="demo-play-btn" class="text-xs font-mono text-[#a3a098] hover:text-white border border-[#2f2e2a] px-3 py-1.5 rounded-lg transition">Pause ❚❚</button>
+        </div>
+
+        <!-- Scene 0: CLI -->
+        <div id="demo-scene-0" class="demo-scene min-h-[250px] sm:min-h-[270px] flex flex-col justify-center font-mono text-xs sm:text-sm leading-7 space-y-2.5 text-left">
+          <div class="text-[#8d8a82] text-xs uppercase tracking-wider mb-1">Local Machine · Outbound WSS (Port 443)</div>
+          <div><span class="text-[#78756e]">$</span> <span class="text-white">npx slipport login</span></div>
+          <div class="text-[#4ade80]">✓ Authenticated via browser · saved to ~/.slipport/credentials.json</div>
+          <div class="pt-2"><span class="text-[#78756e]">$</span> <span class="text-white">npx slipport up</span></div>
+          <div class="text-[#93c5fd]">↻ Connected to ${escapeHtml(host)} · Dashboard-Managed mode active</div>
+          <div class="text-[#4ade80]">✓ Ready — add or edit servers in your Slipport Console to sync live</div>
+        </div>
+
+        <!-- Scene 1: Console -->
+        <div id="demo-scene-1" class="demo-scene hidden min-h-[250px] sm:min-h-[270px] flex flex-col justify-center text-left">
+          <div class="rounded-2xl bg-[#f8f7f4] text-[#1c1b18] p-6 sm:p-7 border border-[#e6e4df] space-y-4">
+            <div class="flex items-center justify-between">
+              <div class="flex items-center gap-2.5">
+                <span class="w-2.5 h-2.5 rounded-full bg-[#16a34a]"></span>
+                <span class="text-xs font-semibold">Slipport Admin Console · Live Sync</span>
+              </div>
+              <span class="text-[11px] font-medium text-[#15803d] bg-[#dcfce7] px-2.5 py-0.5 rounded-full">Synced in 42ms</span>
+            </div>
+            <div class="bg-white rounded-xl border border-[#e6e4df] p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div>
+                <div class="text-sm font-semibold">Blender Local <span class="ml-2 text-[11px] font-medium text-[#15803d] bg-[#f0fdf4] border border-[#bbf7d0] px-2 py-0.5 rounded-full">Online</span></div>
+                <div class="text-xs font-mono text-[#2563eb] mt-1">https://${escapeHtml(host)}/blender/mcp</div>
+              </div>
+              <code class="text-xs bg-[#f4f2ee] text-[#474540] px-2.5 py-1.5 rounded-lg">uvx blender-mcp</code>
+            </div>
+            <div class="bg-white rounded-xl border border-[#e6e4df] p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div>
+                <div class="text-sm font-semibold">PostgreSQL Local <span class="ml-2 text-[11px] font-medium text-[#15803d] bg-[#f0fdf4] border border-[#bbf7d0] px-2 py-0.5 rounded-full">Online</span></div>
+                <div class="text-xs font-mono text-[#2563eb] mt-1">https://${escapeHtml(host)}/postgres/mcp</div>
+              </div>
+              <code class="text-xs bg-[#f4f2ee] text-[#474540] px-2.5 py-1.5 rounded-lg">npx @modelcontextprotocol/server-postgres</code>
+            </div>
+          </div>
+        </div>
+
+        <!-- Scene 2: Claude & Gemini OAuth -->
+        <div id="demo-scene-2" class="demo-scene hidden min-h-[250px] sm:min-h-[270px] flex flex-col justify-center text-left">
+          <div class="grid sm:grid-cols-2 gap-5">
+            <div class="rounded-2xl bg-[#1f1e1b] border border-[#2f2e2a] p-6 space-y-3">
+              <div class="text-xs font-medium text-[#93c5fd]">Claude / Gemini Custom Connector</div>
+              <div class="text-xs font-mono bg-[#141412] border border-[#2c2b28] rounded-lg px-3 py-2.5 text-white break-all">https://${escapeHtml(host)}/blender/mcp</div>
+              <div class="space-y-1.5 text-xs text-[#a3a098] pt-1">
+                <div class="text-[#4ade80]">✓ Connected to server</div>
+                <div class="text-[#4ade80]">✓ Discovered OAuth 2.1 metadata</div>
+                <div class="text-[#4ade80]">✓ Dynamic Client Registration complete</div>
+              </div>
+            </div>
+            <div class="rounded-2xl bg-white text-[#1c1b18] p-6 border border-[#e6e4df] flex flex-col justify-between space-y-4">
+              <div>
+                <div class="text-[11px] font-semibold uppercase tracking-wider text-[#2563eb]">OAuth 2.1 Consent</div>
+                <div class="text-base font-semibold mt-1">Allow Claude to access Blender?</div>
+                <p class="text-xs text-[#62605b] mt-1.5">PKCE S256 verified · Revoke anytime in Console.</p>
+              </div>
+              <div class="flex gap-2.5">
+                <span class="flex-1 text-center text-xs font-medium border border-[#dcdad4] rounded-lg py-2 text-[#62605b]">Deny</span>
+                <span class="flex-1 text-center text-xs font-medium bg-[#2563eb] text-white rounded-lg py-2">Allow Access ✓</span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Subtle Progress Bar -->
+        <div class="mt-7 h-1 w-full bg-[#272622] rounded-full overflow-hidden">
+          <div id="demo-progress" class="h-full bg-[#3b82f6] transition-all duration-300" style="width: 33%"></div>
+        </div>
+      </div>`;
+
   return layout(
-    "Connect Local MCP Servers to Claude & Gemini",
+    "Local-to-Remote MCP Server Tunnel",
     `<div class="min-h-screen flex flex-col">
-      <!-- Top Navigation -->
+      <!-- Clean Sticky Navigation -->
       <header class="sticky top-0 z-30 bg-[#f8f7f4]/90 backdrop-blur border-b border-[#e6e4df]">
         <div class="max-w-5xl mx-auto px-6 sm:px-10 h-20 flex items-center justify-between">
           <a href="/" class="flex items-center gap-3">
             ${BRAND_MARK}
             <span class="text-lg font-semibold tracking-tight text-[#1c1b18]">Slipport</span>
           </a>
-          <nav class="hidden md:flex items-center gap-8 text-sm text-[#62605b]">
+          <nav class="hidden md:flex items-center gap-9 text-sm text-[#62605b]">
+            <a href="#demo" class="hover:text-[#1c1b18] transition">Demo</a>
+            <a href="#architecture" class="hover:text-[#1c1b18] transition">Architecture</a>
             <a href="#why" class="hover:text-[#1c1b18] transition">Why Slipport</a>
-            <a href="#how" class="hover:text-[#1c1b18] transition">How it works</a>
             <a href="#security" class="hover:text-[#1c1b18] transition">Security</a>
           </nav>
           <div class="flex items-center gap-3">
@@ -108,54 +204,57 @@ export function renderLandingPage(opts: { publicUrl: string; isLoggedIn: boolean
         </div>
       </header>
 
-      <!-- Hero Section -->
       <main class="flex-1">
+        <!-- Centered Hero (3-Second Clarity) -->
         <section class="max-w-5xl mx-auto px-6 sm:px-10 pt-20 pb-24 sm:pt-28 sm:pb-32">
-          <div class="max-w-3xl">
-            <div class="inline-flex items-center gap-2.5 text-xs font-medium text-[#2563eb] bg-[#eff4ff] border border-[#d6e4ff] px-3.5 py-1.5 rounded-full mb-8">
+          <div class="max-w-3xl mx-auto text-center">
+            <div class="inline-flex items-center gap-2.5 text-xs font-medium text-[#2563eb] bg-[#eff4ff] border border-[#d6e4ff] px-4 py-1.5 rounded-full mb-8">
               <span class="w-1.5 h-1.5 rounded-full bg-[#2563eb]"></span>
-              Free Beta · Built-in OAuth 2.1 &amp; Dynamic Client Registration
+              Local-to-Remote MCP Server Tunnel · Free Beta
             </div>
-            <h1 class="text-4xl sm:text-6xl font-semibold tracking-tight leading-[1.08] text-[#1c1b18]">
-              Connect local MCP servers to Claude &amp; Gemini in 60 seconds.
+            <h1 class="text-4xl sm:text-6xl font-semibold tracking-tight leading-[1.06] text-[#1c1b18]">
+              Turn local MCP servers into secure remote endpoints.
             </h1>
-            <p class="mt-7 text-lg sm:text-xl leading-relaxed text-[#62605b] max-w-2xl">
-              Expose Blender, Postgres, Filesystem, or any local stdio MCP server behind a clean HTTPS endpoint—managed from a web console with zero port forwarding and automatic OAuth 2.1.
+            <p class="mt-7 text-lg sm:text-xl leading-relaxed text-[#62605b] max-w-2xl mx-auto">
+              Expose Blender, Postgres, Filesystem, or any local stdio MCP to Claude, Gemini &amp; Cursor—with built-in OAuth 2.1, zero port forwarding, and a clean web console.
             </p>
-            <div class="mt-10 flex flex-wrap items-center gap-4">
-              <a href="${opts.isLoggedIn ? "/dashboard" : "/register"}" class="btn-primary text-sm sm:text-base font-medium px-7 py-3.5 rounded-xl">
-                ${opts.isLoggedIn ? "Go to Admin Console" : "Start free — no card required"}
+
+            <div class="mt-10 flex flex-wrap items-center justify-center gap-4">
+              <a href="${opts.isLoggedIn ? "/dashboard" : "/register"}" class="btn-primary text-sm sm:text-base font-medium px-8 py-3.5 rounded-xl">
+                ${opts.isLoggedIn ? "Open Admin Console" : "Start free — no card required"}
               </a>
-              <a href="#how" class="btn-secondary text-sm sm:text-base font-medium px-7 py-3.5 rounded-xl">
-                See how it works
+              <a href="#demo" class="btn-secondary text-sm sm:text-base font-medium px-7 py-3.5 rounded-xl">
+                Watch 60s demo
               </a>
+            </div>
+
+            <!-- Copyable 1-Line CLI Pill -->
+            <div class="mt-8 inline-flex items-center gap-3 bg-white border border-[#e4e2dc] rounded-full pl-5 pr-2 py-2 shadow-sm">
+              <code class="text-xs sm:text-sm font-mono text-[#1c1b18]"><span class="text-[#8a8780] mr-1.5">$</span>npx slipport up</code>
+              <button type="button" onclick="copyLandingCmd()" id="copy-hero-btn" class="text-xs font-medium bg-[#f4f2ee] hover:bg-[#e8e5de] text-[#1c1b18] px-3.5 py-1.5 rounded-full transition">Copy</button>
             </div>
           </div>
 
-          <!-- Terminal Preview -->
-          <div class="mt-16 rounded-2xl bg-[#181816] text-[#e7e5e0] border border-[#2c2b28] shadow-xl overflow-hidden">
-            <div class="px-6 py-4 border-b border-[#2c2b28] flex items-center justify-between">
-              <div class="flex items-center gap-2">
-                <span class="w-3 h-3 rounded-full bg-[#3a3935]"></span>
-                <span class="w-3 h-3 rounded-full bg-[#3a3935]"></span>
-                <span class="w-3 h-3 rounded-full bg-[#3a3935]"></span>
+          <!-- Centered Video / Interactive Demo Showcase -->
+          <div id="demo" class="mt-16 sm:mt-20 max-w-4xl mx-auto">
+            <div class="rounded-[24px] bg-white border border-[#e4e2dc] shadow-[0_24px_70px_-24px_rgba(28,27,24,0.18)] overflow-hidden">
+              <div class="px-6 py-4 bg-[#f4f2ee] border-b border-[#e6e4df] flex items-center justify-between">
+                <div class="flex items-center gap-2">
+                  <span class="w-3 h-3 rounded-full bg-[#dcdad4]"></span>
+                  <span class="w-3 h-3 rounded-full bg-[#dcdad4]"></span>
+                  <span class="w-3 h-3 rounded-full bg-[#dcdad4]"></span>
+                </div>
+                <div class="text-xs font-mono text-[#78756e]">${videoUrl ? "product demo · slipport" : "interactive walkthrough · slipport"}</div>
+                <div class="w-12"></div>
               </div>
-              <span class="text-xs font-mono text-[#8d8a82]">local machine · outbound wss</span>
-            </div>
-            <div class="p-7 sm:p-9 font-mono text-xs sm:text-sm leading-7 space-y-2 overflow-x-auto">
-              <div><span class="text-[#8d8a82]">$</span> <span class="text-white">npx slipport login --url ${escapeHtml(opts.publicUrl)}</span></div>
-              <div class="text-[#4ade80]">✓ Authenticated as alex@studio.dev</div>
-              <div class="pt-2"><span class="text-[#8d8a82]">$</span> <span class="text-white">npx slipport up</span></div>
-              <div class="text-[#93c5fd]">↻ Synced 2 servers from Slipport Console (blender, postgres)</div>
-              <div class="text-[#4ade80]">✓ https://${escapeHtml(host)}/blender/mcp  <span class="text-[#8d8a82]">(OAuth 2.1 + DCR ready)</span></div>
-              <div class="text-[#4ade80]">✓ https://${escapeHtml(host)}/postgres/mcp <span class="text-[#8d8a82]">(OAuth 2.1 + DCR ready)</span></div>
+              ${demoBodyHtml}
             </div>
           </div>
 
           <!-- Compatibility Strip -->
-          <div class="mt-14 pt-10 border-t border-[#e6e4df] flex flex-wrap items-center justify-between gap-6">
-            <span class="text-xs uppercase tracking-widest font-medium text-[#8a8780]">Works natively with</span>
-            <div class="flex flex-wrap items-center gap-x-8 gap-y-3 text-sm font-medium text-[#474540]">
+          <div class="mt-16 pt-12 border-t border-[#e6e4df] text-center space-y-5">
+            <p class="text-xs uppercase tracking-[0.18em] font-medium text-[#8a8780]">Works natively with</p>
+            <div class="flex flex-wrap items-center justify-center gap-x-10 gap-y-4 text-sm sm:text-base font-medium text-[#474540]">
               <span>Claude Web &amp; Mobile</span>
               <span>Google Gemini</span>
               <span>ChatGPT</span>
@@ -165,26 +264,83 @@ export function renderLandingPage(opts: { publicUrl: string; isLoggedIn: boolean
           </div>
         </section>
 
+        <!-- Centered Architecture Diagram Section -->
+        <section id="architecture" class="border-t border-[#e6e4df] bg-white">
+          <div class="max-w-5xl mx-auto px-6 sm:px-10 py-24 sm:py-32">
+            <div class="max-w-2xl mx-auto text-center mb-16">
+              <p class="text-xs font-semibold uppercase tracking-widest text-[#2563eb] mb-3">Architecture</p>
+              <h2 class="text-3xl sm:text-4xl font-semibold tracking-tight">How your local tools reach the cloud safely.</h2>
+              <p class="text-base text-[#62605b] mt-4 leading-relaxed">
+                Slipport reverses the connection: your laptop dials out over TLS WebSocket, while Slipport handles OAuth 2.1 discovery, PKCE verification, and Streamable HTTP routing.
+              </p>
+            </div>
+
+            <div class="card bg-[#f8f7f4] p-6 sm:p-10 overflow-x-auto">
+              <svg viewBox="0 0 880 180" class="w-full min-w-[640px] h-auto" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Slipport local-to-remote MCP tunnel architecture">
+                <defs>
+                  <marker id="slp-arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+                    <path d="M 2 1.5 L 8 5 L 2 8.5" fill="none" stroke="#62605b" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+                  </marker>
+                </defs>
+
+                <!-- Node 1: Local MCP -->
+                <rect x="16" y="42" width="184" height="96" rx="18" fill="#ffffff" stroke="#e2e0da" stroke-width="1.25"/>
+                <text x="108" y="80" text-anchor="middle" font-size="14" font-weight="600" fill="#1c1b18">Local MCP Server</text>
+                <text x="108" y="104" text-anchor="middle" font-size="12" fill="#62605b">Blender · DB · Filesystem</text>
+
+                <!-- Connector 1 -> 2 -->
+                <line x1="208" y1="90" x2="254" y2="90" stroke="#62605b" stroke-width="1.4" stroke-dasharray="3 4" marker-end="url(#slp-arrow)"/>
+                <text x="231" y="76" text-anchor="middle" font-size="11" font-family="JetBrains Mono, monospace" fill="#78756e">stdio</text>
+
+                <!-- Node 2: Slipport CLI -->
+                <rect x="262" y="42" width="176" height="96" rx="18" fill="#ffffff" stroke="#e2e0da" stroke-width="1.25"/>
+                <text x="350" y="80" text-anchor="middle" font-size="14" font-weight="600" fill="#1c1b18">Slipport CLI</text>
+                <text x="350" y="104" text-anchor="middle" font-size="12" font-family="JetBrains Mono, monospace" fill="#62605b">npx slipport up</text>
+
+                <!-- Connector 2 -> 3 -->
+                <line x1="446" y1="90" x2="504" y2="90" stroke="#2563eb" stroke-width="1.6" stroke-dasharray="3 4" marker-end="url(#slp-arrow)"/>
+                <rect x="448" y="58" width="54" height="20" rx="10" fill="#eff4ff"/>
+                <text x="475" y="72" text-anchor="middle" font-size="10.5" font-family="JetBrains Mono, monospace" fill="#2563eb">WSS 443</text>
+
+                <!-- Node 3: Slipport Cloud (Focal) -->
+                <rect x="512" y="34" width="188" height="112" rx="20" fill="#eff4ff" stroke="#2563eb" stroke-width="1.5"/>
+                <text x="606" y="76" text-anchor="middle" font-size="14.5" font-weight="600" fill="#1c1b18">Slipport Gateway</text>
+                <text x="606" y="100" text-anchor="middle" font-size="12" fill="#2563eb">OAuth 2.1 + DCR</text>
+                <text x="606" y="120" text-anchor="middle" font-size="11" font-family="JetBrains Mono, monospace" fill="#474540">/{slug}/mcp</text>
+
+                <!-- Connector 3 -> 4 -->
+                <line x1="708" y1="90" x2="746" y2="90" stroke="#62605b" stroke-width="1.4" stroke-dasharray="3 4" marker-end="url(#slp-arrow)"/>
+                <text x="727" y="76" text-anchor="middle" font-size="11" font-family="JetBrains Mono, monospace" fill="#78756e">HTTPS</text>
+
+                <!-- Node 4: AI Clients -->
+                <rect x="754" y="42" width="112" height="96" rx="18" fill="#1c1b18"/>
+                <text x="810" y="80" text-anchor="middle" font-size="14" font-weight="600" fill="#ffffff">AI Clients</text>
+                <text x="810" y="104" text-anchor="middle" font-size="11.5" fill="#b8b5ad">Claude · Gemini</text>
+              </svg>
+            </div>
+          </div>
+        </section>
+
         <!-- Why Slipport vs Raw Tunnels -->
-        <section id="why" class="border-t border-[#e6e4df] bg-white">
-          <div class="max-w-5xl mx-auto px-6 sm:px-10 py-24 sm:py-28">
-            <div class="max-w-2xl mb-14">
+        <section id="why" class="border-t border-[#e6e4df]">
+          <div class="max-w-5xl mx-auto px-6 sm:px-10 py-24 sm:py-32">
+            <div class="max-w-2xl mx-auto text-center mb-16">
               <p class="text-xs font-semibold uppercase tracking-widest text-[#2563eb] mb-3">Why not raw tunnels?</p>
               <h2 class="text-3xl sm:text-4xl font-semibold tracking-tight">Built specifically for Remote MCP auth, not just raw HTTP forwarding.</h2>
             </div>
 
             <div class="grid md:grid-cols-2 gap-8">
-              <div class="rounded-2xl border border-[#e6e4df] bg-[#f8f7f4] p-8 sm:p-10">
+              <div class="rounded-2xl border border-[#e6e4df] bg-white p-9 sm:p-11">
                 <div class="text-xs font-semibold uppercase tracking-wider text-[#78756e] mb-4">ngrok / cloudflared</div>
                 <h3 class="text-xl font-semibold mb-6">Raw tunnel, DIY auth</h3>
                 <ul class="space-y-4 text-sm text-[#62605b] leading-relaxed">
                   <li class="flex gap-3"><span class="text-[#a3a098]">✕</span><span>Exposes an unprotected public URL—anyone with the link can invoke tools on your laptop.</span></li>
-                  <li class="flex gap-3"><span class="text-[#a3a098]">✕</span><span>No OAuth 2.1 discovery (<code class="text-xs bg-white px-1.5 py-0.5 rounded border border-[#e6e4df]">/.well-known/*</code>), which Claude &amp; Gemini custom connectors expect.</span></li>
+                  <li class="flex gap-3"><span class="text-[#a3a098]">✕</span><span>No OAuth 2.1 discovery (<code class="text-xs bg-[#f4f2ee] px-1.5 py-0.5 rounded">/.well-known/*</code>), which Claude &amp; Gemini custom connectors expect.</span></li>
                   <li class="flex gap-3"><span class="text-[#a3a098]">✕</span><span>Requires editing local JSON configs and restarting processes every time you add a tool.</span></li>
                 </ul>
               </div>
 
-              <div class="rounded-2xl border-2 border-[#2563eb]/20 bg-[#f7faff] p-8 sm:p-10">
+              <div class="rounded-2xl border-2 border-[#2563eb]/20 bg-[#f7faff] p-9 sm:p-11">
                 <div class="text-xs font-semibold uppercase tracking-wider text-[#2563eb] mb-4">Slipport</div>
                 <h3 class="text-xl font-semibold mb-6">Zero-config MCP gateway</h3>
                 <ul class="space-y-4 text-sm text-[#2c2b28] leading-relaxed">
@@ -197,87 +353,102 @@ export function renderLandingPage(opts: { publicUrl: string; isLoggedIn: boolean
           </div>
         </section>
 
-        <!-- How it works -->
-        <section id="how" class="border-t border-[#e6e4df]">
-          <div class="max-w-5xl mx-auto px-6 sm:px-10 py-24 sm:py-28">
-            <div class="max-w-2xl mb-14">
-              <p class="text-xs font-semibold uppercase tracking-widest text-[#2563eb] mb-3">How it works</p>
-              <h2 class="text-3xl sm:text-4xl font-semibold tracking-tight">Three steps from localhost to everywhere.</h2>
-            </div>
-
-            <div class="grid md:grid-cols-3 gap-8">
-              <div class="card p-8 sm:p-9">
-                <div class="w-9 h-9 rounded-full bg-[#f2f0ec] text-sm font-semibold flex items-center justify-center mb-6">1</div>
-                <h3 class="text-lg font-semibold mb-3">Start the local agent</h3>
-                <p class="text-sm text-[#62605b] leading-relaxed">Run <code class="text-xs bg-[#f2f0ec] px-1.5 py-0.5 rounded">npx slipport up</code> once. It opens a persistent outbound WebSocket through NAT and firewalls.</p>
-              </div>
-              <div class="card p-8 sm:p-9">
-                <div class="w-9 h-9 rounded-full bg-[#f2f0ec] text-sm font-semibold flex items-center justify-center mb-6">2</div>
-                <h3 class="text-lg font-semibold mb-3">Add servers in Console</h3>
-                <p class="text-sm text-[#62605b] leading-relaxed">Pick a preset (Blender, Filesystem, Postgres) or enter any stdio command. Slipport syncs changes to your laptop in milliseconds.</p>
-              </div>
-              <div class="card p-8 sm:p-9">
-                <div class="w-9 h-9 rounded-full bg-[#f2f0ec] text-sm font-semibold flex items-center justify-center mb-6">3</div>
-                <h3 class="text-lg font-semibold mb-3">Paste into Claude or Gemini</h3>
-                <p class="text-sm text-[#62605b] leading-relaxed">Copy <code class="text-xs bg-[#f2f0ec] px-1.5 py-0.5 rounded">/{slug}/mcp</code>, approve the OAuth 2.1 consent prompt, and call local tools from desktop or mobile.</p>
-              </div>
-            </div>
-          </div>
-        </section>
-
         <!-- Security & Control -->
         <section id="security" class="border-t border-[#e6e4df] bg-white">
-          <div class="max-w-5xl mx-auto px-6 sm:px-10 py-24 sm:py-28">
-            <div class="max-w-2xl mb-14">
+          <div class="max-w-5xl mx-auto px-6 sm:px-10 py-24 sm:py-32">
+            <div class="max-w-2xl mx-auto text-center mb-16">
               <p class="text-xs font-semibold uppercase tracking-widest text-[#2563eb] mb-3">Security &amp; Control</p>
-              <h2 class="text-3xl sm:text-4xl font-semibold tracking-tight">Designed for developers who care about what runs on their machine.</h2>
+              <h2 class="text-3xl sm:text-4xl font-semibold tracking-tight">Calm, predictable infrastructure you stay in control of.</h2>
             </div>
 
             <div class="grid sm:grid-cols-2 gap-8">
-              <div class="p-8 rounded-2xl border border-[#e6e4df]">
-                <h3 class="text-base font-semibold mb-2">Zero open inbound ports</h3>
+              <div class="p-9 rounded-2xl border border-[#e6e4df] bg-[#f8f7f4]/50">
+                <h3 class="text-base font-semibold mb-2.5">Zero open inbound ports</h3>
                 <p class="text-sm text-[#62605b] leading-relaxed">Your laptop initiates an outbound TLS WebSocket on port 443. No router port forwarding, no public IP exposure.</p>
               </div>
-              <div class="p-8 rounded-2xl border border-[#e6e4df]">
-                <h3 class="text-base font-semibold mb-2">OAuth 2.1 with PKCE S256</h3>
+              <div class="p-9 rounded-2xl border border-[#e6e4df] bg-[#f8f7f4]/50">
+                <h3 class="text-base font-semibold mb-2.5">OAuth 2.1 with PKCE S256</h3>
                 <p class="text-sm text-[#62605b] leading-relaxed">Full RFC 9728 &amp; RFC 8414 discovery with mandatory S256 PKCE—every AI client authenticates cleanly without shared static URLs.</p>
               </div>
-              <div class="p-8 rounded-2xl border border-[#e6e4df]">
-                <h3 class="text-base font-semibold mb-2">Transparent local execution</h3>
-                <p class="text-sm text-[#62605b] leading-relaxed">Your terminal prints every synced command verbatim. Prefer local config only? Pass <code class="text-xs bg-[#f2f0ec] px-1.5 py-0.5 rounded">--local-only</code> to disable remote sync.</p>
+              <div class="p-9 rounded-2xl border border-[#e6e4df] bg-[#f8f7f4]/50">
+                <h3 class="text-base font-semibold mb-2.5">Transparent local execution</h3>
+                <p class="text-sm text-[#62605b] leading-relaxed">Your terminal prints every synced command verbatim. Prefer local config only? Pass <code class="text-xs bg-white border border-[#e6e4df] px-1.5 py-0.5 rounded">--local-only</code> to disable remote sync.</p>
               </div>
-              <div class="p-8 rounded-2xl border border-[#e6e4df]">
-                <h3 class="text-base font-semibold mb-2">Instant kill switch</h3>
-                <p class="text-sm text-[#62605b] leading-relaxed">Toggle any MCP server off from the web console or press <code class="text-xs bg-[#f2f0ec] px-1.5 py-0.5 rounded">Ctrl+C</code> locally to sever access immediately.</p>
+              <div class="p-9 rounded-2xl border border-[#e6e4df] bg-[#f8f7f4]/50">
+                <h3 class="text-base font-semibold mb-2.5">Instant kill switch</h3>
+                <p class="text-sm text-[#62605b] leading-relaxed">Toggle any MCP server off from the web console or press <code class="text-xs bg-white border border-[#e6e4df] px-1.5 py-0.5 rounded">Ctrl+C</code> locally to sever access immediately.</p>
               </div>
             </div>
 
-            <!-- Free Beta CTA -->
-            <div class="mt-20 rounded-3xl bg-[#1c1b18] text-white p-10 sm:p-14 flex flex-col md:flex-row md:items-center justify-between gap-8">
-              <div class="max-w-xl">
-                <div class="text-xs uppercase tracking-widest text-[#93c5fd] font-medium mb-3">Free Beta</div>
-                <h3 class="text-2xl sm:text-3xl font-semibold tracking-tight">Free while in Beta. No credit card required.</h3>
-                <p class="text-sm sm:text-base text-[#b8b5ad] mt-3 leading-relaxed">Includes up to 5 local MCP servers, automatic OAuth 2.1 + DCR, dashboard live sync, and static Bearer tokens.</p>
+            <!-- Centered Free Beta CTA -->
+            <div class="mt-24 rounded-3xl bg-[#1c1b18] text-white p-12 sm:p-16 text-center space-y-6">
+              <div class="inline-block text-xs uppercase tracking-[0.2em] text-[#93c5fd] font-medium">Free Beta</div>
+              <h3 class="text-3xl sm:text-4xl font-semibold tracking-tight max-w-2xl mx-auto">Start tunneling local MCP servers in under a minute.</h3>
+              <p class="text-sm sm:text-base text-[#b8b5ad] max-w-xl mx-auto leading-relaxed">Free during Beta—up to 5 local MCP servers, built-in OAuth 2.1 + DCR, live console sync, and GitHub/Google 1-click sign in.</p>
+              <div class="pt-2">
+                <a href="${opts.isLoggedIn ? "/dashboard" : "/register"}" class="inline-block bg-white hover:bg-[#f2f0ec] text-[#1c1b18] font-medium text-sm sm:text-base px-8 py-4 rounded-xl transition">
+                  ${opts.isLoggedIn ? "Open Admin Console →" : "Create free account →"}
+                </a>
               </div>
-              <a href="${opts.isLoggedIn ? "/dashboard" : "/register"}" class="shrink-0 bg-white hover:bg-[#f2f0ec] text-[#1c1b18] font-medium text-sm sm:text-base px-7 py-3.5 rounded-xl text-center transition">
-                ${opts.isLoggedIn ? "Open Console →" : "Create free account →"}
-              </a>
             </div>
           </div>
         </section>
       </main>
 
-      <footer class="border-t border-[#e6e4df] py-10">
+      <footer class="border-t border-[#e6e4df] py-12">
         <div class="max-w-5xl mx-auto px-6 sm:px-10 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-[#78756e]">
           <div class="flex items-center gap-2.5">
             ${BRAND_MARK}
             <span class="font-medium text-[#1c1b18]">Slipport</span>
-            <span>· Local-to-Remote MCP Gateway</span>
+            <span>· Local-to-Remote MCP Server Tunnel</span>
           </div>
-          <div>Built with OAuth 2.1 + Streamable HTTP</div>
+          <div>OAuth 2.1 · Streamable HTTP · Outbound WSS</div>
         </div>
       </footer>
-    </div>`
+    </div>
+
+    <script>
+      function copyLandingCmd() {
+        navigator.clipboard.writeText('npx slipport up').then(() => {
+          const btn = document.getElementById('copy-hero-btn');
+          if (!btn) return;
+          btn.textContent = 'Copied ✓';
+          setTimeout(() => btn.textContent = 'Copy', 1800);
+        });
+      }
+
+      let demoIndex = 0;
+      let demoPlaying = true;
+      function setDemoScene(idx) {
+        demoIndex = idx;
+        for (let i = 0; i < 3; i++) {
+          const sc = document.getElementById('demo-scene-' + i);
+          const tb = document.getElementById('demo-tab-' + i);
+          if (!sc || !tb) continue;
+          if (i === idx) {
+            sc.classList.remove('hidden');
+            tb.className = 'demo-tab text-xs font-medium px-3.5 py-2 rounded-lg bg-white text-[#1c1b18] transition';
+          } else {
+            sc.classList.add('hidden');
+            tb.className = 'demo-tab text-xs font-medium px-3.5 py-2 rounded-lg text-[#a3a098] hover:text-white transition';
+          }
+        }
+        const bar = document.getElementById('demo-progress');
+        if (bar) bar.style.width = ((idx + 1) * 33.33) + '%';
+      }
+
+      function toggleDemoPlay() {
+        demoPlaying = !demoPlaying;
+        const btn = document.getElementById('demo-play-btn');
+        if (btn) btn.textContent = demoPlaying ? 'Pause ❚❚' : 'Play ▶';
+      }
+
+      if (document.getElementById('demo-scene-0')) {
+        setInterval(() => {
+          if (demoPlaying) setDemoScene((demoIndex + 1) % 3);
+        }, 4500);
+      }
+    </script>`
   );
 }
 
