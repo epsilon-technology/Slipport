@@ -290,6 +290,13 @@ async function run() {
       }
     }
 
+
+    console.log("14. Verify / renders Landing Page with Go to Dashboard CTA even when logged in...");
+    const loggedInHome = await fetch(`${BASE_URL}/`, { headers: { Cookie: cookie }, redirect: "manual" });
+    assert.equal(loggedInHome.status, 200);
+    const loggedInHomeHtml = await loggedInHome.text();
+    assert.ok(loggedInHomeHtml.includes("Go to Dashboard"));
+
     console.log("\n✅ ALL SLIPPORT E2E TESTS PASSED!");
   } finally {
     tunnelClient?.stop();

@@ -38,14 +38,10 @@ export function createDashboardRoutes(store: Store, config: AppConfig, hub: Tunn
 
   app.get("/", async (c) => {
     const user = await getCurrentUser(store, getCookie(c, SESSION_COOKIE));
-    if (user) return c.redirect("/dashboard");
-    return c.html(renderLandingPage({ publicUrl: config.publicUrl, isLoggedIn: false, demoVideoUrl: config.demoVideoUrl }));
-  });
-
-  app.get("/home", async (c) => {
-    const user = await getCurrentUser(store, getCookie(c, SESSION_COOKIE));
     return c.html(renderLandingPage({ publicUrl: config.publicUrl, isLoggedIn: Boolean(user), demoVideoUrl: config.demoVideoUrl }));
   });
+
+  app.get("/home", (c) => c.redirect("/"));
 
   app.get("/dashboard", async (c) => {
     const user = await getCurrentUser(store, getCookie(c, SESSION_COOKIE));

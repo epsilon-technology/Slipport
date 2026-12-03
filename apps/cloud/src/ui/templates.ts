@@ -197,7 +197,7 @@ export function renderLandingPage(opts: {
           <div class="flex items-center gap-3">
             ${
               opts.isLoggedIn
-                ? `<a href="/dashboard" class="btn-primary text-sm font-medium px-5 py-2.5 rounded-xl">Open Console →</a>`
+                ? `<a href="/dashboard" class="btn-primary text-sm font-medium px-5 py-2.5 rounded-xl">Go to Dashboard →</a>`
                 : `<a href="/login" class="text-sm font-medium text-[#62605b] hover:text-[#1c1b18] px-4 py-2.5">Sign in</a>
                    <a href="/register" class="btn-primary text-sm font-medium px-5 py-2.5 rounded-xl">Start free</a>`
             }
@@ -222,7 +222,7 @@ export function renderLandingPage(opts: {
 
             <div class="mt-10 flex flex-wrap items-center justify-center gap-4">
               <a href="${opts.isLoggedIn ? "/dashboard" : "/register"}" class="btn-primary text-sm sm:text-base font-medium px-8 py-3.5 rounded-xl">
-                ${opts.isLoggedIn ? "Open Admin Console" : "Start free — no card required"}
+                ${opts.isLoggedIn ? "Go to Dashboard" : "Start free — no card required"}
               </a>
               <a href="#demo" class="btn-secondary text-sm sm:text-base font-medium px-7 py-3.5 rounded-xl">
                 Watch 60s demo
@@ -388,7 +388,7 @@ export function renderLandingPage(opts: {
               <p class="text-sm sm:text-base text-[#b8b5ad] max-w-xl mx-auto leading-relaxed">Free during Beta—up to 5 local MCP servers, built-in OAuth 2.1 + DCR, live console sync, and GitHub/Google 1-click sign in.</p>
               <div class="pt-2">
                 <a href="${opts.isLoggedIn ? "/dashboard" : "/register"}" class="inline-block bg-white hover:bg-[#f2f0ec] text-[#1c1b18] font-medium text-sm sm:text-base px-8 py-4 rounded-xl transition">
-                  ${opts.isLoggedIn ? "Open Admin Console →" : "Create free account →"}
+                  ${opts.isLoggedIn ? "Go to Dashboard →" : "Create free account →"}
                 </a>
               </div>
             </div>
@@ -592,7 +592,7 @@ export function renderDeviceApprovePage(opts: { userEmail: string; userCode?: st
             Approve CLI Device
           </button>
         </form>
-        <p class="text-xs text-[#62605b] text-center mt-8"><a href="/dashboard" class="hover:text-[#1c1b18] hover:underline">← Back to Admin Console</a></p>
+        <p class="text-xs text-[#62605b] text-center mt-8"><a href="/dashboard" class="hover:text-[#1c1b18] hover:underline">← Back to Dashboard</a></p>
       </div>
     </div>`
   );
@@ -605,7 +605,7 @@ export function renderDashboardPage(opts: {
   isAdmin?: boolean;
 }): string {
   return layout(
-    "Admin Console",
+    "Dashboard",
     `<div class="min-h-screen flex flex-col">
       <!-- Tailscale-style Top Header -->
       <header class="bg-white border-b border-[#e6e4df]">
@@ -620,7 +620,7 @@ export function renderDashboardPage(opts: {
             </div>
             <div class="flex items-center gap-4 text-sm">
               ${opts.isAdmin ? `<a href="/admin" class="text-xs font-medium text-[#141413] bg-[#eff4ff] border border-[#dbeafe] text-[#1d4ed8] px-3 py-1.5 rounded-lg hover:bg-[#dbeafe] transition">Admin</a>` : ""}
-              <a href="/home" class="hidden sm:inline text-xs text-[#62605b] hover:text-[#1c1b18]">Landing</a>
+              <a href="/" class="hidden sm:inline text-xs text-[#62605b] hover:text-[#1c1b18]">Home</a>
               <a href="/device" class="text-xs font-medium text-[#474540] bg-[#f4f2ee] hover:bg-[#e9e6e0] px-3.5 py-2 rounded-lg transition">Approve CLI</a>
               <div class="hidden md:flex flex-col text-right">
                 <span class="text-xs font-medium text-[#1c1b18]">${escapeHtml(opts.userName)}</span>
@@ -1215,7 +1215,7 @@ export function renderAdminPage(opts: {
             <span class="text-[11px] font-semibold uppercase tracking-wider bg-[#141413] text-white px-2.5 py-1 rounded-full">Owner Admin</span>
           </div>
           <div class="flex items-center gap-4 text-sm">
-            <a href="/dashboard" class="btn-secondary text-xs font-medium px-3.5 py-2 rounded-lg">User Console</a>
+            <a href="/dashboard" class="btn-secondary text-xs font-medium px-3.5 py-2 rounded-lg">Dashboard</a>
             <div class="hidden md:flex flex-col text-right">
               <span class="text-xs font-medium text-[#1c1b18]">${escapeHtml(opts.userName)}</span>
               <span class="text-[11px] text-[#78756e]">${escapeHtml(opts.userEmail)}</span>
