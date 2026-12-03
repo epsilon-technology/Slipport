@@ -7,6 +7,10 @@ export interface AppConfig {
   maxBodyBytes: number;
   rateLimitRpm: number;
   maxTunnelsPerUser: number;
+  githubClientId: string;
+  githubClientSecret: string;
+  googleClientId: string;
+  googleClientSecret: string;
 }
 
 export function loadConfig(): AppConfig {
@@ -25,5 +29,9 @@ export function loadConfig(): AppConfig {
     maxBodyBytes: Number(process.env.MAX_BODY_BYTES || 4 * 1024 * 1024),
     rateLimitRpm: Number(process.env.RATE_LIMIT_RPM || 120),
     maxTunnelsPerUser: Number(process.env.MAX_TUNNELS_PER_USER || 5),
+    githubClientId: (process.env.GITHUB_CLIENT_ID || "").trim(),
+    githubClientSecret: (process.env.GITHUB_CLIENT_SECRET || "").trim(),
+    googleClientId: (process.env.GOOGLE_CLIENT_ID || "").trim(),
+    googleClientSecret: (process.env.GOOGLE_CLIENT_SECRET || "").trim(),
   };
 }

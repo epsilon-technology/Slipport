@@ -13,6 +13,10 @@ async function run() {
     publicUrl: BASE_URL,
     storageMode: "memory",
     databaseUrl: "",
+    githubClientId: "gh_test_id",
+    githubClientSecret: "gh_test_secret",
+    googleClientId: "gg_test_id",
+    googleClientSecret: "gg_test_secret",
   });
 
   let tunnelClient;
@@ -175,6 +179,23 @@ async function run() {
       body: JSON.stringify({ jsonrpc: "2.0", id: 2, method: "tools/list" }),
     });
     assert.equal(afterPause.status, 404);
+
+
+    console.log("8. Verify GitHub & Google OAuth login buttons and CSRF state redirects...");
+    const loginHtml = await fetch(`${BASE_URL}/login`).then((r) => r.text());
+    assert.ok(loginHtml.includes("Continue with GitHub") && loginHtml.includes("Continue with Google"));
+
+    const ghInit = await fetch(`${BASE_URL}/auth/github?next=/dashboard`, { redirect: "manual" });
+    assert.equal(ghInit.status, 302);
+    const ghLoc = ghInit.headers.get("location") || "";
+    assert.ok(ghLoc.startsWith("https://github.com/login/oauth/authorize?"));
+    assert.ok((ghInit.headers.get("set-cookie") || "").includes("slipport_oauth_state="));
+
+    const ggInit = await fetch(`${BASE_URL}/auth/google?next=/dashboard`, { redirect: "manual" });
+    assert.equal(ggInit.status, 302);
+    const ggLoc = ggInit.headers.get("location") || "";
+    assert.ok(ggLoc.startsWith("https://accounts.google.com/o/oauth2/v2/auth?"));
+    assert.ok((ggInit.headers.get("set-cookie") || "").includes("slipport_oauth_state="));
 
     console.log("\n✅ ALL SLIPPORT E2E TESTS PASSED!");
   } finally {
