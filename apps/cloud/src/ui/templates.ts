@@ -7,16 +7,16 @@ function escapeHtml(str: string): string {
     .replace(/'/g, "&#39;");
 }
 
-const BRAND_MARK = `<svg width="24" height="24" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
-  <circle cx="5" cy="5" r="2.2" fill="#d6d3cd"/>
-  <circle cx="12" cy="5" r="2.2" fill="#1c1b18"/>
-  <circle cx="19" cy="5" r="2.2" fill="#2563eb"/>
-  <circle cx="5" cy="12" r="2.2" fill="#1c1b18"/>
-  <circle cx="12" cy="12" r="2.2" fill="#2563eb"/>
-  <circle cx="19" cy="12" r="2.2" fill="#1c1b18"/>
-  <circle cx="5" cy="19" r="2.2" fill="#2563eb"/>
-  <circle cx="12" cy="19" r="2.2" fill="#1c1b18"/>
-  <circle cx="19" cy="19" r="2.2" fill="#d6d3cd"/>
+export const FAVICON_SVG = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none">
+  <rect width="64" height="64" rx="16" fill="#141413"/>
+  <path d="M 44 18 L 24 18 A 8 8 0 0 0 16 26 A 8 8 0 0 0 24 34 L 36 34" stroke="#ffffff" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M 20 46 L 40 46 A 8 8 0 0 0 48 38 A 8 8 0 0 0 40 30 L 28 30" stroke="#8d8a82" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>`;
+
+const BRAND_MARK = `<svg width="26" height="26" viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+  <rect width="64" height="64" rx="16" fill="#141413"/>
+  <path d="M 44 18 L 24 18 A 8 8 0 0 0 16 26 A 8 8 0 0 0 24 34 L 36 34" stroke="#ffffff" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M 20 46 L 40 46 A 8 8 0 0 0 48 38 A 8 8 0 0 0 40 30 L 28 30" stroke="#8d8a82" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round"/>
 </svg>`;
 
 function layout(title: string, body: string): string {
@@ -26,6 +26,7 @@ function layout(title: string, body: string): string {
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>${escapeHtml(title)} — Slipport</title>
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />

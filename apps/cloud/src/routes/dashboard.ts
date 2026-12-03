@@ -6,7 +6,7 @@ import type { AppConfig } from "../config.js";
 import type { TunnelHub } from "../core/tunnel-hub.js";
 import { randomToken, sha256Hex } from "../core/crypto.js";
 import { getCurrentUser, SESSION_COOKIE } from "./auth.js";
-import { renderDashboardPage, renderLandingPage } from "../ui/templates.js";
+import { FAVICON_SVG, renderDashboardPage, renderLandingPage } from "../ui/templates.js";
 
 const SLUG_RE = /^[a-z0-9][a-z0-9-_]{0,62}$/;
 
@@ -28,6 +28,12 @@ export function createDashboardRoutes(store: Store, config: AppConfig, hub: Tunn
   const app = new Hono();
 
   app.get("/health", (c) => c.json({ ok: true, brand: "Slipport", storage: config.storageMode }));
+
+  app.get("/favicon.svg", (c) => {
+    c.header("Content-Type", "image/svg+xml; charset=utf-8");
+    c.header("Cache-Control", "public, max-age=86400");
+    return c.body(FAVICON_SVG);
+  });
 
   app.get("/", async (c) => {
     const user = await getCurrentUser(store, getCookie(c, SESSION_COOKIE));
