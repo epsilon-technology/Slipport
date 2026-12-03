@@ -74,17 +74,22 @@ export function createDashboardRoutes(store: Store, config: AppConfig, hub: Tunn
     const liveSlugs = session ? [...session.servers.keys()] : [];
 
     // Mask env values for display while returning keys
-    const servers = configs.map((cfg) => ({
-      id: cfg.id,
-      slug: cfg.slug,
-      displayName: cfg.displayName,
-      command: cfg.command,
-      args: cfg.args,
-      envKeys: Object.keys(cfg.env),
-      enabled: cfg.enabled,
-      online: Boolean(session && session.servers.has(cfg.slug.toLowerCase())),
-      url: `${config.publicUrl}/${cfg.slug}/mcp`,
-    }));
+    const servers = configs.map((cfg) => {
+      const live = session?.servers.get(cfg.slug.toLowerCase());
+      return {
+        id: cfg.id,
+        slug: cfg.slug,
+        displayName: cfg.displayName,
+        command: cfg.command,
+        args: cfg.args,
+        envKeys: Object.keys(cfg.env),
+        enabled: cfg.enabled,
+        online: Boolean(live && live.status !== "error"),
+        runtimeStatus: live?.status || null,
+        lastError: live?.lastError || null,
+        url: `${config.publicUrl}/${cfg.slug}/mcp`,
+      };
+    });
 
     // Also surface any local-only servers registered directly by CLI that aren't in mcp_configs
     const configuredSlugs = new Set(configs.map((c) => c.slug.toLowerCase()));
@@ -99,7 +104,9 @@ export function createDashboardRoutes(store: Store, config: AppConfig, hub: Tunn
             args: [],
             envKeys: [],
             enabled: true,
-            online: true,
+            online: s.status !== "error",
+            runtimeStatus: s.status || "running",
+            lastError: s.lastError || null,
             localOnly: true,
             url: `${config.publicUrl}/${s.slug.toLowerCase()}/mcp`,
           }))
@@ -248,6 +255,35 @@ export function createDashboardRoutes(store: Store, config: AppConfig, hub: Tunn
     const rawKey = randomToken("slp_ag", 24);
     const rec = await store.createAgentKey(user.id, name, rawKey);
     return c.json({ id: rec.id, agentKey: rawKey }, 201);
+  });
+
+
+  app.get("/api/oauth-grants", async (c) => {
+    const user = await requireUser(c);
+    if (!user) return c.json({ error: "unauthorized" }, 401);
+    const tokens = await store.listOAuthTokens(user.id);
+    const grants = await Promise.all(
+      tokens.map(async (t) => {
+        const client = await store.getOAuthClient(t.clientId);
+        return {
+          id: t.id,
+          clientId: t.clientId,
+          clientName: client?.clientName || "Connected AI Client",
+          scope: t.scope,
+          resource: t.resource,
+          createdAt: t.createdAt,
+          expiresAt: t.expiresAt,
+        };
+      })
+    );
+    return c.json({ grants });
+  });
+
+  app.delete("/api/oauth-grants/:id", async (c) => {
+    const user = await requireUser(c);
+    if (!user) return c.json({ error: "unauthorized" }, 401);
+    const ok = await store.revokeOAuthToken(user.id, c.req.param("id"));
+    return c.json({ revoked: ok }, ok ? 200 : 404);
   });
 
   app.get("/api/oauth-clients", async (c) => {

@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { createHash, randomBytes } from "node:crypto";
 import { resolve } from "node:path";
 import { startCloudServer } from "../apps/cloud/dist/index.js";
+import { encryptEnvMap, decryptEnvMap } from "../apps/cloud/dist/core/crypto.js";
 import { TunnelClient } from "../apps/cli/dist/tunnel-client.js";
 
 const PORT = 3457;
@@ -196,6 +197,49 @@ async function run() {
     const ggLoc = ggInit.headers.get("location") || "";
     assert.ok(ggLoc.startsWith("https://accounts.google.com/o/oauth2/v2/auth?"));
     assert.ok((ggInit.headers.get("set-cookie") || "").includes("slipport_oauth_state="));
+
+
+    console.log("9. Verify AES-256-GCM env_json encryption & legacy plain-JSON fallback...");
+    const secret = "super-secret-key-for-e2e";
+    const enc = encryptEnvMap({ GITHUB_TOKEN: "ghp_12345" }, secret);
+    assert.ok(enc.startsWith("enc:v1:"));
+    assert.ok(!enc.includes("ghp_12345"));
+    assert.deepEqual(decryptEnvMap(enc, secret), { GITHUB_TOKEN: "ghp_12345" });
+    assert.deepEqual(decryptEnvMap('{"LEGACY":"ok"}', secret), { LEGACY: "ok" });
+
+    console.log("10. Verify OAuth Grants list & 1-click Revoke immediately invalidates access token...");
+    const grantsRes = await fetch(`${BASE_URL}/api/oauth-grants`, { headers: { Cookie: cookie } }).then((r) => r.json());
+    assert.equal(grantsRes.grants.length, 1);
+    assert.equal(grantsRes.grants[0].clientName, "Claude Web");
+    const revRes = await fetch(`${BASE_URL}/api/oauth-grants/${grantsRes.grants[0].id}`, {
+      method: "DELETE",
+      headers: { Cookie: cookie },
+    });
+    assert.equal(revRes.status, 200);
+    const afterOAuthRevoke = await fetch(`${BASE_URL}/blender/mcp`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Authorization: `Bearer ${tokenData.access_token}` },
+      body: JSON.stringify({ jsonrpc: "2.0", id: 3, method: "tools/list" }),
+    });
+    assert.equal(afterOAuthRevoke.status, 401);
+
+    console.log("11. Verify live CLI spawn error reporting surfaces in GET /api/servers...");
+    const badSrv = await fetch(`${BASE_URL}/api/servers`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Cookie: cookie },
+      body: JSON.stringify({
+        slug: "broken",
+        displayName: "Broken MCP",
+        command: "definitely_missing_binary_xyz_999",
+        args: [],
+      }),
+    });
+    assert.equal(badSrv.status, 201);
+    await new Promise((r) => setTimeout(r, 400));
+    const srvList = await fetch(`${BASE_URL}/api/servers`, { headers: { Cookie: cookie } }).then((r) => r.json());
+    const brokenEntry = srvList.servers.find((s) => s.slug === "broken");
+    assert.equal(brokenEntry.runtimeStatus, "error");
+    assert.ok(brokenEntry.lastError && brokenEntry.lastError.includes("definitely_missing_binary_xyz_999"));
 
     console.log("\n✅ ALL SLIPPORT E2E TESTS PASSED!");
   } finally {

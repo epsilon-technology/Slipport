@@ -31,6 +31,7 @@ export class TunnelClient {
   private attempt = 0;
   private reconnectTimer: NodeJS.Timeout | null = null;
   private pingTimer: NodeJS.Timeout | null = null;
+  private statusDebounce: NodeJS.Timeout | null = null;
 
   constructor(opts: TunnelClientOptions) {
     this.opts = opts;
@@ -45,6 +46,7 @@ export class TunnelClient {
     this.stopped = true;
     if (this.reconnectTimer) clearTimeout(this.reconnectTimer);
     if (this.pingTimer) clearInterval(this.pingTimer);
+    if (this.statusDebounce) clearTimeout(this.statusDebounce);
     if (this.ws) {
       this.ws.close(1000, "CLI stopped");
       this.ws = null;
@@ -81,11 +83,18 @@ export class TunnelClient {
     return merged;
   }
 
+  private scheduleStatusPush(): void {
+    if (this.statusDebounce) clearTimeout(this.statusDebounce);
+    this.statusDebounce = setTimeout(() => this.sendRegister(), 120);
+  }
+
   private sendRegister(): void {
     const active = this.getAllActiveBridges();
     const servers: RegisteredServer[] = [...active.values()].map((b) => ({
       slug: b.slug,
       name: b.name,
+      status: b.status,
+      lastError: b.lastError,
     }));
 
     this.send({
@@ -118,12 +127,16 @@ export class TunnelClient {
       if (this.managed.has(slug)) continue;
       const sig = JSON.stringify([spec.name, spec.command, spec.args, spec.env]);
       console.log(`[slipport:sync] Starting "${slug}" -> ${spec.command} ${spec.args.join(" ")}`.trim());
-      const bridge = new StdioBridge(slug, {
-        name: spec.name,
-        command: spec.command,
-        args: spec.args,
-        env: spec.env,
-      });
+      const bridge = new StdioBridge(
+        slug,
+        {
+          name: spec.name,
+          command: spec.command,
+          args: spec.args,
+          env: spec.env,
+        },
+        () => this.scheduleStatusPush()
+      );
       bridge.start();
       this.managed.set(slug, { signature: sig, bridge });
     }

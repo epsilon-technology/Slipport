@@ -15,7 +15,7 @@ export async function startCloudServer(overrideConfig?: Partial<AppConfig>) {
   const config: AppConfig = { ...loadConfig(), ...overrideConfig };
   const store: Store =
     config.storageMode === "postgres" && config.databaseUrl
-      ? new PostgresStore(config.databaseUrl)
+      ? new PostgresStore(config.databaseUrl, config.envEncryptionKey)
       : new MemoryStore();
 
   await store.init();

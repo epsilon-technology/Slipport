@@ -4,6 +4,8 @@ export const RegisteredServerSchema = z.object({
   slug: z.string().min(1).max(64).regex(/^[a-z0-9][a-z0-9-_]*$/i),
   name: z.string().min(1).max(120),
   toolsCount: z.number().int().nonnegative().optional(),
+  status: z.enum(["running", "error"]).optional(),
+  lastError: z.string().max(400).nullable().optional(),
 });
 
 export type RegisteredServer = z.infer<typeof RegisteredServerSchema>;
@@ -20,7 +22,6 @@ export const ManagedServerSpecSchema = z.object({
 
 export type ManagedServerSpec = z.infer<typeof ManagedServerSpecSchema>;
 
-// Client (Local CLI) -> Cloud Gateway messages
 export const AgentToCloudMessageSchema = z.discriminatedUnion("type", [
   z.object({
     type: z.literal("register"),
@@ -47,7 +48,6 @@ export const AgentToCloudMessageSchema = z.discriminatedUnion("type", [
 
 export type AgentToCloudMessage = z.infer<typeof AgentToCloudMessageSchema>;
 
-// Cloud Gateway -> Client (Local CLI) messages
 export const CloudToAgentMessageSchema = z.discriminatedUnion("type", [
   z.object({
     type: z.literal("registered"),

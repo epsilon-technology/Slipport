@@ -715,6 +715,19 @@ export function renderDashboardPage(opts: {
             </button>
           </div>
 
+          <div class="space-y-3">
+            <h2 class="text-sm font-semibold text-[#1c1b18]">Active Connected AI Clients</h2>
+            <div class="card overflow-hidden">
+              <div id="oauth-grants-list" class="divide-y divide-[#eceae5]">
+                <div class="p-8 text-center text-sm text-[#78756e]">Loading active OAuth grants...</div>
+              </div>
+            </div>
+          </div>
+
+          <div class="pt-2 space-y-3">
+            <h2 class="text-sm font-semibold text-[#1c1b18]">Manual Static OAuth Clients (Optional)</h2>
+          </div>
+
           <div id="new-oauth-box" class="hidden card p-6 border-[#bfdbfe] bg-[#eff6ff] space-y-3">
             <div class="text-xs font-semibold text-[#1d4ed8] uppercase tracking-wider">Copy Client Secret now — shown only once</div>
             <div class="text-xs space-y-2 font-mono text-[#1e3a8a] break-all">
@@ -1028,6 +1041,13 @@ export function renderDashboardPage(opts: {
         }
       }
 
+      async function revokeOAuthGrant(id) {
+        if (!confirm('Revoke OAuth access for this AI client?')) return;
+        await fetch('/api/oauth-grants/' + id, { method: 'DELETE' });
+        showToast('OAuth access revoked');
+        loadAll();
+      }
+
       async function revokeToken(id) {
         await fetch('/api/tokens/' + id, { method: 'DELETE' });
         showToast('Token revoked');
@@ -1053,10 +1073,11 @@ export function renderDashboardPage(opts: {
       }
 
       async function loadAll() {
-        const [srvRes, tokRes, oaRes] = await Promise.all([
+        const [srvRes, tokRes, oaRes, grRes] = await Promise.all([
           fetch('/api/servers').then(r => r.json()),
           fetch('/api/tokens').then(r => r.json()),
-          fetch('/api/oauth-clients').then(r => r.json())
+          fetch('/api/oauth-clients').then(r => r.json()),
+          fetch('/api/oauth-grants').then(r => r.json())
         ]);
 
         // Update Agent Banner
@@ -1087,9 +1108,14 @@ export function renderDashboardPage(opts: {
           sEl.innerHTML = cachedServers.map(s => {
             const statusHtml = !s.enabled
               ? '<span class="inline-flex items-center gap-1.5 text-xs font-medium text-[#a16207] bg-[#fefce8] border border-[#fef08a] px-2.5 py-1 rounded-full"><span class="w-1.5 h-1.5 rounded-full bg-[#eab308]"></span>Paused</span>'
-              : s.online
-                ? '<span class="inline-flex items-center gap-1.5 text-xs font-medium text-[#15803d] bg-[#f0fdf4] border border-[#bbf7d0] px-2.5 py-1 rounded-full"><span class="w-1.5 h-1.5 rounded-full bg-[#16a34a]"></span>Online</span>'
-                : '<span class="inline-flex items-center gap-1.5 text-xs font-medium text-[#62605b] bg-[#f4f2ee] border border-[#e6e4df] px-2.5 py-1 rounded-full"><span class="w-1.5 h-1.5 rounded-full bg-[#a8a49c]"></span>Offline</span>';
+              : s.runtimeStatus === 'error'
+                ? '<span class="inline-flex items-center gap-1.5 text-xs font-medium text-[#b91c1c] bg-[#fef2f2] border border-[#fecaca] px-2.5 py-1 rounded-full"><span class="w-1.5 h-1.5 rounded-full bg-[#dc2626]"></span>Error</span>'
+                : s.online
+                  ? '<span class="inline-flex items-center gap-1.5 text-xs font-medium text-[#15803d] bg-[#f0fdf4] border border-[#bbf7d0] px-2.5 py-1 rounded-full"><span class="w-1.5 h-1.5 rounded-full bg-[#16a34a]"></span>Online</span>'
+                  : '<span class="inline-flex items-center gap-1.5 text-xs font-medium text-[#62605b] bg-[#f4f2ee] border border-[#e6e4df] px-2.5 py-1 rounded-full"><span class="w-1.5 h-1.5 rounded-full bg-[#a8a49c]"></span>Offline</span>';
+            const errorHtml = s.lastError
+              ? '<div class="mt-2 text-xs font-mono text-[#b91c1c] bg-[#fef2f2] border border-[#fecaca] rounded-lg px-3 py-2 break-all">' + s.lastError.replace(/</g, '&lt;') + '</div>'
+              : '';
 
             const cmdStr = [s.command, ...(s.args || [])].join(' ');
             const actionsHtml = s.localOnly
@@ -1108,6 +1134,7 @@ export function renderDashboardPage(opts: {
               + '<code class="text-[#2563eb] bg-[#eff4ff] border border-[#dbeafe] px-2.5 py-1 rounded-lg break-all">' + s.url + '</code>'
               + '<code class="text-[#62605b] bg-[#f4f2ee] px-2.5 py-1 rounded-lg break-all">' + cmdStr + '</code>'
               + '</div>'
+              + errorHtml
               + '</div>'
               + '<div class="flex flex-wrap items-center gap-2.5 shrink-0">'
               + '<button onclick="copyText(\\'' + s.url + '\\', \\'Copied MCP URL\\')" class="btn-accent text-xs font-medium px-3.5 py-1.5 rounded-lg">Copy URL</button>'
@@ -1129,6 +1156,23 @@ export function renderDashboardPage(opts: {
             + (tok.revokedAt ? '<span class="text-xs text-[#dc2626]">Revoked</span>' : '<button onclick="revokeToken(\\'' + tok.id + '\\')" class="text-xs font-medium text-[#dc2626] hover:underline">Revoke</button>')
             + '</div>'
           ).join('');
+        }
+
+        // Render Active OAuth Grants
+        const grants = grRes.grants || [];
+        const gEl = document.getElementById('oauth-grants-list');
+        if (gEl) {
+          if (!grants.length) {
+            gEl.innerHTML = '<div class="p-8 text-center text-sm text-[#78756e]">No AI clients connected via OAuth 2.1 yet. Paste an MCP URL into Claude or Gemini to authorize.</div>';
+          } else {
+            gEl.innerHTML = grants.map(g =>
+              '<div class="p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">'
+              + '<div class="space-y-1"><div class="text-sm font-medium text-[#1c1b18]">' + g.clientName + '</div>'
+              + '<div class="text-xs font-mono text-[#78756e] break-all">' + (g.resource || 'All MCP servers') + ' · scope: ' + g.scope + '</div></div>'
+              + '<button onclick="revokeOAuthGrant(\'' + g.id + '\')" class="text-xs font-medium text-[#dc2626] hover:bg-[#fef2f2] border border-[#fecaca] px-3.5 py-1.5 rounded-lg shrink-0">Revoke Access</button>'
+              + '</div>'
+            ).join('');
+          }
         }
 
         // Render OAuth Clients

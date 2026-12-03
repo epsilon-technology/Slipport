@@ -4,6 +4,7 @@ export interface AppConfig {
   databaseUrl: string;
   storageMode: "postgres" | "memory";
   sessionSecret: string;
+  envEncryptionKey: string;
   maxBodyBytes: number;
   rateLimitRpm: number;
   maxTunnelsPerUser: number;
@@ -27,6 +28,7 @@ export function loadConfig(): AppConfig {
     databaseUrl,
     storageMode,
     sessionSecret: process.env.SESSION_SECRET || "dev-insecure-session-secret-change-me",
+    envEncryptionKey: (process.env.ENV_ENCRYPTION_KEY || process.env.SESSION_SECRET || "dev-insecure-session-secret-change-me").trim(),
     maxBodyBytes: Number(process.env.MAX_BODY_BYTES || 4 * 1024 * 1024),
     rateLimitRpm: Number(process.env.RATE_LIMIT_RPM || 120),
     maxTunnelsPerUser: Number(process.env.MAX_TUNNELS_PER_USER || 5),

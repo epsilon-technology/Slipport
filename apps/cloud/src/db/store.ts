@@ -1,5 +1,5 @@
 import pg from "pg";
-import { randomId, sha256Hex } from "../core/crypto.js";
+import { decryptEnvMap, encryptEnvMap, randomId, sha256Hex } from "../core/crypto.js";
 
 const { Pool } = pg;
 
@@ -263,9 +263,11 @@ CREATE TABLE IF NOT EXISTS mcp_configs (
 
 export class PostgresStore implements Store {
   private pool: pg.Pool;
+  private encryptionSecret: string;
 
-  constructor(databaseUrl: string) {
+  constructor(databaseUrl: string, encryptionSecret = "dev-insecure-session-secret-change-me") {
     this.pool = new Pool({ connectionString: databaseUrl });
+    this.encryptionSecret = encryptionSecret;
   }
 
   async init(): Promise<void> {
@@ -584,7 +586,7 @@ export class PostgresStore implements Store {
       displayName: r.display_name,
       command: r.command,
       args: JSON.parse(r.args_json || "[]"),
-      env: JSON.parse(r.env_json || "{}"),
+      env: decryptEnvMap(r.env_json || "", this.encryptionSecret),
       enabled: Boolean(r.enabled),
       createdAt: r.created_at,
       updatedAt: r.updated_at,
@@ -600,12 +602,12 @@ export class PostgresStore implements Store {
     const res = await this.pool.query(
       `INSERT INTO mcp_configs (id, user_id, slug, display_name, command, args_json, env_json, enabled)
        VALUES ($1, $2, $3, $4, $5, $6, $7, $8) RETURNING *`,
-      [id, userId, slug, data.displayName, data.command, JSON.stringify(data.args), JSON.stringify(data.env), data.enabled ?? true]
+      [id, userId, slug, data.displayName, data.command, JSON.stringify(data.args), encryptEnvMap(data.env || {}, this.encryptionSecret), data.enabled ?? true]
     );
     const r = res.rows[0];
     return {
       id: r.id, userId: r.user_id, slug: r.slug, displayName: r.display_name,
-      command: r.command, args: JSON.parse(r.args_json), env: JSON.parse(r.env_json),
+      command: r.command, args: JSON.parse(r.args_json), env: decryptEnvMap(r.env_json || "", this.encryptionSecret),
       enabled: Boolean(r.enabled), createdAt: r.created_at, updatedAt: r.updated_at,
     };
   }
@@ -622,7 +624,7 @@ export class PostgresStore implements Store {
     const nextName = data.displayName ?? cur.display_name;
     const nextCmd = data.command ?? cur.command;
     const nextArgs = data.args !== undefined ? JSON.stringify(data.args) : cur.args_json;
-    const nextEnv = data.env !== undefined ? JSON.stringify(data.env) : cur.env_json;
+    const nextEnv = data.env !== undefined ? encryptEnvMap(data.env, this.encryptionSecret) : cur.env_json;
     const nextEnabled = data.enabled !== undefined ? data.enabled : cur.enabled;
 
     const res = await this.pool.query(
@@ -633,7 +635,7 @@ export class PostgresStore implements Store {
     const r = res.rows[0];
     return {
       id: r.id, userId: r.user_id, slug: r.slug, displayName: r.display_name,
-      command: r.command, args: JSON.parse(r.args_json), env: JSON.parse(r.env_json),
+      command: r.command, args: JSON.parse(r.args_json), env: decryptEnvMap(r.env_json || "", this.encryptionSecret),
       enabled: Boolean(r.enabled), createdAt: r.created_at, updatedAt: r.updated_at,
     };
   }

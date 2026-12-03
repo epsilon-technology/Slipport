@@ -4,6 +4,8 @@ export const RegisteredServerSchema = z.object({
   slug: z.string().min(1).max(64).regex(/^[a-z0-9][a-z0-9-_]*$/i),
   name: z.string().min(1).max(120),
   toolsCount: z.number().int().nonnegative().optional(),
+  status: z.enum(["running", "error"]).optional(),
+  lastError: z.string().max(400).nullable().optional(),
 });
 
 export type RegisteredServer = z.infer<typeof RegisteredServerSchema>;
