@@ -4,7 +4,7 @@ import { loadCredentials, saveCredentials, tryLoadLocalConfig, writeSampleConfig
 import { StdioBridge } from "./stdio-bridge.js";
 import { TunnelClient } from "./tunnel-client.js";
 
-const DEFAULT_CLOUD_URL = "https://mcp.salmanfikri.my.id";
+const DEFAULT_CLOUD_URL = "https://slipport.salmanfikri.my.id";
 
 function getFlag(args: string[], flag: string): string | undefined {
   const idx = args.indexOf(flag);
@@ -140,7 +140,7 @@ async function main(): Promise<void> {
   console.log(`Slipport CLI (v0.1.0) — Connect local MCP servers to Claude & Gemini
 
 Usage:
-  npx slipport login [--url https://mcp.salmanfikri.my.id]
+  npx slipport login [--url https://slipport.salmanfikri.my.id]
   npx slipport up    [--local-only] [--config slipport.json]
   npx slipport up    <slug> -- <command> [args...]
   npx slipport init  [--config slipport.json]
