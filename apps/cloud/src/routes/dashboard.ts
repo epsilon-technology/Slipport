@@ -1,5 +1,4 @@
-import { createReadStream, existsSync, statSync } from "node:fs";
-import { Readable } from "node:stream";
+import { closeSync, existsSync, openSync, readFileSync, readSync, statSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { Hono } from "hono";
 import { getCookie } from "hono/cookie";
@@ -40,27 +39,46 @@ export function createDashboardRoutes(store: Store, config: AppConfig, hub: Tunn
     }
 
     const { size } = statSync(demoVideoPath);
-    const range = c.req.header("range");
     const baseHeaders: Record<string, string> = {
       "Content-Type": "video/mp4",
       "Accept-Ranges": "bytes",
       "Cache-Control": "public, max-age=86400",
     };
 
+    if (c.req.method === "HEAD") {
+      return new Response(null, {
+        status: 200,
+        headers: {
+          ...baseHeaders,
+          "Content-Length": String(size),
+        },
+      });
+    }
+
+    const range = c.req.header("range");
     if (range) {
       const match = /^bytes=(\d*)-(\d*)$/.exec(range.trim());
       if (!match) {
         return c.body(null, 416, { "Content-Range": `bytes */${size}` });
       }
       const start = match[1] ? Number(match[1]) : 0;
-      const end = match[2] ? Math.min(Number(match[2]), size - 1) : size - 1;
+      const maxChunk = 2 * 1024 * 1024;
+      const requestedEnd = match[2] ? Number(match[2]) : Math.min(start + maxChunk - 1, size - 1);
+      const end = Math.min(requestedEnd, size - 1);
       if (Number.isNaN(start) || Number.isNaN(end) || start > end || start >= size) {
         return c.body(null, 416, { "Content-Range": `bytes */${size}` });
       }
 
       const chunkSize = end - start + 1;
-      const stream = Readable.toWeb(createReadStream(demoVideoPath, { start, end })) as ReadableStream;
-      return new Response(stream, {
+      const buf = Buffer.allocUnsafe(chunkSize);
+      const fd = openSync(demoVideoPath, "r");
+      try {
+        readSync(fd, buf, 0, chunkSize, start);
+      } finally {
+        closeSync(fd);
+      }
+
+      return new Response(buf, {
         status: 206,
         headers: {
           ...baseHeaders,
@@ -70,8 +88,8 @@ export function createDashboardRoutes(store: Store, config: AppConfig, hub: Tunn
       });
     }
 
-    const stream = Readable.toWeb(createReadStream(demoVideoPath)) as ReadableStream;
-    return new Response(stream, {
+    const buf = readFileSync(demoVideoPath);
+    return new Response(buf, {
       status: 200,
       headers: {
         ...baseHeaders,

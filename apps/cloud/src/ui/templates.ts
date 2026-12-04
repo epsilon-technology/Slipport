@@ -92,8 +92,8 @@ export function renderLandingPage(opts: {
 
   const demoBodyHtml = videoUrl
     ? isDirectVideo
-      ? `<div class="aspect-video bg-[#141412] w-full">
-          <video class="w-full h-full object-cover block" src="${escapeHtml(videoUrl)}" autoplay muted loop playsinline preload="auto"></video>
+      ? `<div class="aspect-video bg-[#f8f7f4] w-full">
+          <video id="hero-demo-video" class="w-full h-full object-cover block" src="${escapeHtml(videoUrl)}" autoplay muted loop playsinline controls preload="auto"></video>
         </div>`
       : `<div class="aspect-video bg-[#141412] w-full">
           <iframe class="w-full h-full border-0" src="${escapeHtml(videoUrl)}" title="Slipport Demo Video" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" allowfullscreen></iframe>
@@ -224,9 +224,6 @@ export function renderLandingPage(opts: {
             <div class="mt-10 flex flex-wrap items-center justify-center gap-4">
               <a href="${opts.isLoggedIn ? "/dashboard" : "/register"}" class="btn-primary text-sm sm:text-base font-medium px-8 py-3.5 rounded-xl">
                 ${opts.isLoggedIn ? "Go to Dashboard" : "Start free — no card required"}
-              </a>
-              <a href="#demo" class="btn-secondary text-sm sm:text-base font-medium px-7 py-3.5 rounded-xl">
-                Watch 60s demo
               </a>
             </div>
 
@@ -453,6 +450,17 @@ export function renderLandingPage(opts: {
         setInterval(() => {
           if (demoPlaying) setDemoScene((demoIndex + 1) % 3);
         }, 4500);
+      }
+
+      const heroVideo = document.getElementById('hero-demo-video');
+      if (heroVideo) {
+        const tryAutoplay = () => {
+          heroVideo.muted = true;
+          const p = heroVideo.play();
+          if (p && typeof p.catch === 'function') p.catch(() => {});
+        };
+        heroVideo.addEventListener('canplay', tryAutoplay, { once: true });
+        tryAutoplay();
       }
     </script>`
   );
