@@ -193,6 +193,7 @@ export function renderLandingPage(opts: {
             <a href="#architecture" class="hover:text-[#1c1b18] transition">Architecture</a>
             <a href="#why" class="hover:text-[#1c1b18] transition">Why Slipport</a>
             <a href="#security" class="hover:text-[#1c1b18] transition">Security</a>
+            <a href="/docs" class="hover:text-[#1c1b18] transition font-medium text-[#1c1b18]">Docs</a>
           </nav>
           <div class="flex items-center gap-3">
             ${
@@ -620,6 +621,7 @@ export function renderDashboardPage(opts: {
             </div>
             <div class="flex items-center gap-4 text-sm">
               ${opts.isAdmin ? `<a href="/admin" class="text-xs font-medium text-[#141413] bg-[#eff4ff] border border-[#dbeafe] text-[#1d4ed8] px-3 py-1.5 rounded-lg hover:bg-[#dbeafe] transition">Admin</a>` : ""}
+              <a href="/docs" class="hidden sm:inline text-xs text-[#62605b] hover:text-[#1c1b18]">Docs</a>
               <a href="/" class="hidden sm:inline text-xs text-[#62605b] hover:text-[#1c1b18]">Home</a>
               <a href="/device" class="text-xs font-medium text-[#474540] bg-[#f4f2ee] hover:bg-[#e9e6e0] px-3.5 py-2 rounded-lg transition">Approve CLI</a>
               <div class="hidden md:flex flex-col text-right">
@@ -1196,7 +1198,6 @@ export function renderDashboardPage(opts: {
   );
 }
 
-
 export function renderAdminPage(opts: {
   userName: string;
   userEmail: string;
@@ -1396,6 +1397,326 @@ export function renderAdminPage(opts: {
 
       loadAdmin();
       setInterval(loadAdmin, 10000);
+    </script>`
+  );
+}
+
+export function renderDocsPage(opts: {
+  publicUrl: string;
+  isLoggedIn: boolean;
+}): string {
+  const pub = escapeHtml(opts.publicUrl);
+  const codeBlock = (code: string, id: string) =>
+    `<div class="bg-[#181816] text-[#e7e5e0] rounded-xl p-4 sm:p-5 font-mono text-xs sm:text-sm flex items-start justify-between gap-4 overflow-x-auto">
+      <pre id="${id}" class="whitespace-pre leading-relaxed">${escapeHtml(code)}</pre>
+      <button type="button" onclick="copyDocCode('${id}', this)" class="bg-[#2c2b28] hover:bg-[#3d3c38] text-white text-xs px-3 py-1.5 rounded-lg shrink-0 transition">Copy</button>
+    </div>`;
+
+  return layout(
+    "Documentation",
+    `<div class="min-h-screen flex flex-col">
+      <!-- Sticky Top Navigation -->
+      <header class="sticky top-0 z-30 bg-[#f8f7f4]/90 backdrop-blur border-b border-[#e6e4df]">
+        <div class="max-w-5xl mx-auto px-6 sm:px-10 h-20 flex items-center justify-between gap-4">
+          <div class="flex items-center gap-4">
+            <a href="/" class="flex items-center gap-3">
+              ${BRAND_MARK}
+              <span class="text-lg font-semibold tracking-tight text-[#1c1b18]">Slipport</span>
+            </a>
+            <span class="text-xs font-medium text-[#2563eb] bg-[#eff4ff] border border-[#d6e4ff] px-2.5 py-0.5 rounded-full">Docs</span>
+          </div>
+          <nav class="hidden md:flex items-center gap-7 text-sm text-[#62605b]">
+            <a href="#quickstart" class="hover:text-[#1c1b18] transition">Quickstart</a>
+            <a href="#cli" class="hover:text-[#1c1b18] transition">CLI</a>
+            <a href="#clients" class="hover:text-[#1c1b18] transition">AI Clients</a>
+            <a href="#troubleshooting" class="hover:text-[#1c1b18] transition">Troubleshooting</a>
+            <a href="#self-hosting" class="hover:text-[#1c1b18] transition">Self-Hosting</a>
+          </nav>
+          <div class="flex items-center gap-3">
+            ${
+              opts.isLoggedIn
+                ? `<a href="/dashboard" class="btn-primary text-sm font-medium px-5 py-2.5 rounded-xl">Open Console →</a>`
+                : `<a href="/login" class="text-sm font-medium text-[#62605b] hover:text-[#1c1b18] px-3 py-2">Sign in</a>
+                   <a href="/register" class="btn-primary text-sm font-medium px-5 py-2.5 rounded-xl">Start free</a>`
+            }
+          </div>
+        </div>
+      </header>
+
+      <main class="flex-1 max-w-5xl w-full mx-auto px-6 sm:px-10 py-12 sm:py-16">
+        <div class="grid lg:grid-cols-[210px_1fr] gap-10 lg:gap-12 items-start">
+          <!-- Sticky Sidebar TOC -->
+          <aside class="hidden lg:block sticky top-28 space-y-6">
+            <div>
+              <div class="text-[11px] font-semibold uppercase tracking-widest text-[#8a8780] mb-3">On this page</div>
+              <nav class="flex flex-col space-y-2.5 text-sm text-[#62605b]">
+                <a href="#overview" class="hover:text-[#1c1b18] transition">Overview</a>
+                <a href="#quickstart" class="hover:text-[#1c1b18] transition">Quickstart (60s)</a>
+                <a href="#cli" class="hover:text-[#1c1b18] transition">CLI Reference</a>
+                <a href="#clients" class="hover:text-[#1c1b18] transition">Connecting AI Clients</a>
+                <a href="#security" class="hover:text-[#1c1b18] transition">Security &amp; Limits</a>
+                <a href="#troubleshooting" class="hover:text-[#1c1b18] transition">Troubleshooting</a>
+                <a href="#self-hosting" class="hover:text-[#1c1b18] transition">Self-Hosting</a>
+              </nav>
+            </div>
+            <div class="card p-4 bg-[#f8f7f4] space-y-2">
+              <div class="text-xs font-semibold text-[#1c1b18]">Need a tunnel URL?</div>
+              <p class="text-xs text-[#62605b] leading-relaxed">Sign in to manage local MCP servers live from your browser.</p>
+              <a href="${opts.isLoggedIn ? "/dashboard" : "/register"}" class="inline-block text-xs font-medium text-[#2563eb] hover:underline">
+                ${opts.isLoggedIn ? "Go to Console →" : "Create free account →"}
+              </a>
+            </div>
+          </aside>
+
+          <!-- Documentation Content -->
+          <div class="space-y-14 min-w-0">
+            <!-- Overview -->
+            <section id="overview" class="scroll-mt-28 space-y-4">
+              <div class="inline-flex items-center gap-2 text-xs font-medium text-[#2563eb] bg-[#eff4ff] border border-[#d6e4ff] px-3 py-1 rounded-full">
+                Documentation · v0.1.1
+              </div>
+              <h1 class="text-3xl sm:text-4xl font-semibold tracking-tight text-[#1c1b18]">Slipport Documentation</h1>
+              <p class="text-base text-[#62605b] leading-relaxed">
+                Slipport is a local-to-remote <strong>Model Context Protocol (MCP)</strong> tunnel. It bridges local <code class="text-xs bg-[#eceae4] px-1.5 py-0.5 rounded">stdio</code> MCP servers (such as Blender, PostgreSQL, Filesystem, or GitHub) to remote AI clients over an outbound TLS WebSocket—with built-in <strong>OAuth 2.1 + PKCE S256</strong>, <strong>Dynamic Client Registration (DCR)</strong>, and zero inbound port forwarding.
+              </p>
+              <div class="grid sm:grid-cols-3 gap-4 pt-2">
+                <div class="card p-5 space-y-1.5">
+                  <div class="text-xs font-semibold text-[#1c1b18]">Zero Inbound Ports</div>
+                  <p class="text-xs text-[#62605b] leading-relaxed">Your laptop dials out over <code class="bg-[#f4f2ee] px-1 rounded">wss://</code> on port 443. Works behind NAT and firewalls.</p>
+                </div>
+                <div class="card p-5 space-y-1.5">
+                  <div class="text-xs font-semibold text-[#1c1b18]">OAuth 2.1 + DCR</div>
+                  <p class="text-xs text-[#62605b] leading-relaxed">Implements RFC 9728, RFC 8414, and RFC 7591 for Claude, Gemini &amp; ChatGPT.</p>
+                </div>
+                <div class="card p-5 space-y-1.5">
+                  <div class="text-xs font-semibold text-[#1c1b18]">Live Console Sync</div>
+                  <p class="text-xs text-[#62605b] leading-relaxed">Add, edit, or pause MCP servers in the web console and sync instantly to your CLI.</p>
+                </div>
+              </div>
+            </section>
+
+            <!-- Quickstart -->
+            <section id="quickstart" class="scroll-mt-28 space-y-5">
+              <div>
+                <h2 class="text-2xl font-semibold tracking-tight">Quickstart (60 Seconds)</h2>
+                <p class="text-sm text-[#62605b] mt-1">Requires <strong>Node.js 18+</strong> on your local machine.</p>
+              </div>
+
+              <div class="card p-6 sm:p-7 space-y-5">
+                <div class="space-y-2">
+                  <div class="text-xs font-semibold uppercase tracking-wider text-[#2563eb]">1. Authenticate your machine</div>
+                  <p class="text-sm text-[#62605b]">Run the Device Flow login once. Your agent key is saved to <code class="text-xs bg-[#f4f2ee] px-1.5 py-0.5 rounded">~/.slipport/credentials.json</code>.</p>
+                  ${codeBlock(`npx slipport login --url ${opts.publicUrl}`, "doc-login")}
+                </div>
+
+                <div class="space-y-2">
+                  <div class="text-xs font-semibold uppercase tracking-wider text-[#2563eb]">2. Start the tunnel agent</div>
+                  <p class="text-sm text-[#62605b]">Launch the persistent outbound WebSocket agent. In Dashboard-Managed mode, no local JSON file is needed:</p>
+                  ${codeBlock(`npx slipport up`, "doc-up")}
+                </div>
+
+                <div class="space-y-2">
+                  <div class="text-xs font-semibold uppercase tracking-wider text-[#2563eb]">3. Add a server &amp; copy its URL</div>
+                  <p class="text-sm text-[#62605b] leading-relaxed">
+                    Open <strong>Console → Servers → + Add MCP Server</strong>, pick a preset (Blender, Filesystem, PostgreSQL, GitHub) or enter a custom command, and click <strong>Save &amp; Sync</strong>. Copy your endpoint (<code class="text-xs bg-[#f4f2ee] px-1.5 py-0.5 rounded">${pub}/&lt;slug&gt;/mcp</code>) into your AI client.
+                  </p>
+                </div>
+              </div>
+            </section>
+
+            <!-- CLI Reference -->
+            <section id="cli" class="scroll-mt-28 space-y-5">
+              <div>
+                <h2 class="text-2xl font-semibold tracking-tight">CLI Reference</h2>
+                <p class="text-sm text-[#62605b] mt-1">All commands supported by the <code class="text-xs bg-[#eceae4] px-1.5 py-0.5 rounded">slipport</code> CLI.</p>
+              </div>
+
+              <div class="card overflow-hidden">
+                <div class="overflow-x-auto">
+                  <table class="w-full text-left text-sm">
+                    <thead class="bg-[#f8f7f4] border-b border-[#e6e4df] text-xs uppercase tracking-wider text-[#62605b]">
+                      <tr>
+                        <th class="px-5 py-3.5 font-semibold">Command</th>
+                        <th class="px-5 py-3.5 font-semibold">Description</th>
+                      </tr>
+                    </thead>
+                    <tbody class="divide-y divide-[#e6e4df] text-xs sm:text-sm">
+                      <tr>
+                        <td class="px-5 py-4 font-mono text-[#1c1b18] whitespace-nowrap">npx slipport login [--url &lt;url&gt;]</td>
+                        <td class="px-5 py-4 text-[#62605b]">Starts browser Device Flow authentication and saves credentials locally. Defaults to <code class="bg-[#f4f2ee] px-1 rounded">SLIPPORT_URL</code> or production gateway.</td>
+                      </tr>
+                      <tr>
+                        <td class="px-5 py-4 font-mono text-[#1c1b18] whitespace-nowrap">npx slipport up</td>
+                        <td class="px-5 py-4 text-[#62605b]">Connects to the gateway in <strong>Dashboard-Managed mode</strong> and auto-syncs servers configured in the web console.</td>
+                      </tr>
+                      <tr>
+                        <td class="px-5 py-4 font-mono text-[#1c1b18] whitespace-nowrap">npx slipport up &lt;slug&gt; -- &lt;cmd&gt; [args...]</td>
+                        <td class="px-5 py-4 text-[#62605b]">Exposes a single local stdio command immediately without adding it to <code class="bg-[#f4f2ee] px-1 rounded">slipport.json</code>.</td>
+                      </tr>
+                      <tr>
+                        <td class="px-5 py-4 font-mono text-[#1c1b18] whitespace-nowrap">npx slipport up --local-only [--config path]</td>
+                        <td class="px-5 py-4 text-[#62605b]">Runs only servers defined in <code class="bg-[#f4f2ee] px-1 rounded">slipport.json</code> and ignores remote dashboard sync.</td>
+                      </tr>
+                      <tr>
+                        <td class="px-5 py-4 font-mono text-[#1c1b18] whitespace-nowrap">npx slipport init [--config slipport.json]</td>
+                        <td class="px-5 py-4 text-[#62605b]">Generates an optional <code class="bg-[#f4f2ee] px-1 rounded">slipport.json</code> template in the current directory.</td>
+                      </tr>
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+
+              <div class="card p-6 sm:p-7 space-y-3">
+                <div class="text-sm font-semibold">Optional <code class="font-mono text-xs bg-[#f4f2ee] px-1.5 py-0.5 rounded">slipport.json</code> format</div>
+                <p class="text-xs text-[#62605b]">Useful if you prefer version-controlled local configs or run with <code class="bg-[#f4f2ee] px-1 rounded">--local-only</code>:</p>
+                ${codeBlock(`{
+  "servers": {
+    "filesystem": {
+      "name": "Local Filesystem",
+      "command": "npx",
+      "args": ["-y", "@modelcontextprotocol/server-filesystem", "."]
+    }
+  }
+}`, "doc-json")}
+              </div>
+            </section>
+
+            <!-- Connecting AI Clients -->
+            <section id="clients" class="scroll-mt-28 space-y-5">
+              <div>
+                <h2 class="text-2xl font-semibold tracking-tight">Connecting AI Clients</h2>
+                <p class="text-sm text-[#62605b] mt-1">Slipport exposes Streamable HTTP MCP endpoints at <code class="text-xs bg-[#eceae4] px-1.5 py-0.5 rounded">${pub}/&lt;slug&gt;/mcp</code> and supports two authentication modes.</p>
+              </div>
+
+              <div class="grid md:grid-cols-2 gap-6">
+                <div class="card p-6 sm:p-7 space-y-3">
+                  <div class="inline-block text-[11px] font-semibold uppercase tracking-wider text-[#2563eb] bg-[#eff4ff] px-2.5 py-1 rounded-full">OAuth 2.1 + DCR</div>
+                  <h3 class="text-lg font-semibold">Claude, Gemini &amp; ChatGPT</h3>
+                  <p class="text-xs sm:text-sm text-[#62605b] leading-relaxed">
+                    Clients that support MCP OAuth discovery automatically fetch <code class="bg-[#f4f2ee] px-1 rounded">/.well-known/oauth-protected-resource</code>, register via <code class="bg-[#f4f2ee] px-1 rounded">/oauth/register</code>, and open Slipport’s PKCE S256 consent screen.
+                  </p>
+                  <ul class="text-xs text-[#62605b] space-y-1.5 pt-1">
+                    <li>• <strong>Claude:</strong> Settings → Connectors → Add custom connector → paste URL.</li>
+                    <li>• <strong>Gemini:</strong> Connected MCP server → paste URL → Allow Access.</li>
+                  </ul>
+                </div>
+
+                <div class="card p-6 sm:p-7 space-y-3">
+                  <div class="inline-block text-[11px] font-semibold uppercase tracking-wider text-[#474540] bg-[#f4f2ee] px-2.5 py-1 rounded-full">Static Bearer Token</div>
+                  <h3 class="text-lg font-semibold">Cursor, n8n &amp; Custom Scripts</h3>
+                  <p class="text-xs sm:text-sm text-[#62605b] leading-relaxed">
+                    For tools that expect a static API key instead of OAuth 2.1, create a token in <strong>Console → Access Tokens</strong> (optionally scoped to a single server slug).
+                  </p>
+                  ${codeBlock(`{
+  "mcpServers": {
+    "blender": {
+      "url": "${opts.publicUrl}/blender/mcp",
+      "headers": {
+        "Authorization": "Bearer YOUR_API_TOKEN"
+      }
+    }
+  }
+}`, "doc-cursor")}
+                </div>
+              </div>
+            </section>
+
+            <!-- Security & Limits -->
+            <section id="security" class="scroll-mt-28 space-y-5">
+              <div>
+                <h2 class="text-2xl font-semibold tracking-tight">Security &amp; Default Limits</h2>
+                <p class="text-sm text-[#62605b] mt-1">How Slipport protects your local tools and gateway.</p>
+              </div>
+              <div class="card p-6 sm:p-7">
+                <ul class="space-y-3 text-sm text-[#62605b] leading-relaxed">
+                  <li><strong class="text-[#1c1b18]">In-Memory Relay:</strong> MCP JSON-RPC payloads are forwarded directly over the active WebSocket session and are not persisted as request logs in the database.</li>
+                  <li><strong class="text-[#1c1b18]">Hashed Credentials:</strong> Agent keys, static API tokens, OAuth authorization codes, and OAuth access tokens are stored as SHA-256 hashes.</li>
+                  <li><strong class="text-[#1c1b18]">PKCE S256 Enforced:</strong> OAuth 2.1 authorization requests without <code class="text-xs bg-[#f4f2ee] px-1 rounded">code_challenge_method=S256</code> are rejected.</li>
+                  <li><strong class="text-[#1c1b18]">Default Quotas:</strong> Up to <code class="text-xs bg-[#f4f2ee] px-1 rounded">5</code> tunnels per user (<code class="text-xs bg-[#f4f2ee] px-1 rounded">MAX_TUNNELS_PER_USER</code>), <code class="text-xs bg-[#f4f2ee] px-1 rounded">120</code> requests/min per user (<code class="text-xs bg-[#f4f2ee] px-1 rounded">RATE_LIMIT_RPM</code>), and <code class="text-xs bg-[#f4f2ee] px-1 rounded">4 MB</code> max request body (<code class="text-xs bg-[#f4f2ee] px-1 rounded">MAX_BODY_BYTES</code>).</li>
+                </ul>
+              </div>
+            </section>
+
+            <!-- Troubleshooting -->
+            <section id="troubleshooting" class="scroll-mt-28 space-y-5">
+              <div>
+                <h2 class="text-2xl font-semibold tracking-tight">Troubleshooting</h2>
+                <p class="text-sm text-[#62605b] mt-1">Common HTTP/JSON-RPC errors and how to resolve them.</p>
+              </div>
+              <div class="card overflow-hidden">
+                <div class="overflow-x-auto">
+                  <table class="w-full text-left text-sm">
+                    <thead class="bg-[#f8f7f4] border-b border-[#e6e4df] text-xs uppercase tracking-wider text-[#62605b]">
+                      <tr>
+                        <th class="px-5 py-3.5 font-semibold">Status</th>
+                        <th class="px-5 py-3.5 font-semibold">Cause &amp; Fix</th>
+                      </tr>
+                    </thead>
+                    <tbody class="divide-y divide-[#e6e4df] text-xs sm:text-sm">
+                      <tr>
+                        <td class="px-5 py-4 font-mono text-[#dc2626] whitespace-nowrap">401 Unauthorized</td>
+                        <td class="px-5 py-4 text-[#62605b]">Missing or invalid Bearer/OAuth token. Re-authorize the connector or generate a fresh token in <strong>Access Tokens</strong>.</td>
+                      </tr>
+                      <tr>
+                        <td class="px-5 py-4 font-mono text-[#d97706] whitespace-nowrap">404 Not Found</td>
+                        <td class="px-5 py-4 text-[#62605b]">The server slug is paused, disabled, or not running on the connected CLI agent. Enable it in <strong>Servers</strong> and ensure <code class="bg-[#f4f2ee] px-1 rounded">npx slipport up</code> is running.</td>
+                      </tr>
+                      <tr>
+                        <td class="px-5 py-4 font-mono text-[#d97706] whitespace-nowrap">503 Service Unavailable</td>
+                        <td class="px-5 py-4 text-[#62605b]">Local Slipport CLI agent is offline. Run <code class="bg-[#f4f2ee] px-1 rounded">npx slipport up</code> on your computer.</td>
+                      </tr>
+                      <tr>
+                        <td class="px-5 py-4 font-mono text-[#d97706] whitespace-nowrap">504 Gateway Timeout</td>
+                        <td class="px-5 py-4 text-[#62605b]">The local MCP process did not respond within 45–60 seconds. Check your terminal for <code class="bg-[#f4f2ee] px-1 rounded">[slug:stderr]</code> output (e.g., missing <code class="bg-[#f4f2ee] px-1 rounded">uvx</code> or invalid env vars).</td>
+                      </tr>
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            </section>
+
+            <!-- Self-Hosting -->
+            <section id="self-hosting" class="scroll-mt-28 space-y-5">
+              <div>
+                <h2 class="text-2xl font-semibold tracking-tight">Self-Hosting (Docker / Dokploy)</h2>
+                <p class="text-sm text-[#62605b] mt-1">Deploy your own Slipport Cloud Gateway in minutes using the included <code class="text-xs bg-[#eceae4] px-1.5 py-0.5 rounded">Dockerfile</code> or <code class="text-xs bg-[#eceae4] px-1.5 py-0.5 rounded">docker-compose.yml</code>.</p>
+              </div>
+              ${codeBlock(`PUBLIC_URL=https://mcp.yourdomain.com
+PORT=3000
+STORAGE_MODE=postgres
+DATABASE_URL=postgres://mcprelay:mcprelay_secret@postgres:5432/mcprelay
+SESSION_SECRET=replace-with-openssl-rand-hex-32`, "doc-env")}
+              <p class="text-xs text-[#62605b] leading-relaxed">
+                All 10 PostgreSQL tables auto-create on startup. Optional variables: <code class="bg-[#eceae4] px-1 rounded">GITHUB_CLIENT_ID</code>, <code class="bg-[#eceae4] px-1 rounded">GITHUB_CLIENT_SECRET</code>, <code class="bg-[#eceae4] px-1 rounded">GOOGLE_CLIENT_ID</code>, <code class="bg-[#eceae4] px-1 rounded">GOOGLE_CLIENT_SECRET</code>, and <code class="bg-[#eceae4] px-1 rounded">DEMO_VIDEO_URL</code>.
+              </p>
+            </section>
+          </div>
+        </div>
+      </main>
+
+      <footer class="border-t border-[#e6e4df] bg-white mt-16">
+        <div class="max-w-5xl mx-auto px-6 sm:px-10 py-8 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-[#78756e]">
+          <div class="flex items-center gap-2.5">
+            ${BRAND_MARK}
+            <span>Slipport · Local-to-Remote MCP Tunnel</span>
+          </div>
+          <div class="flex items-center gap-6">
+            <a href="/" class="hover:text-[#1c1b18]">Home</a>
+            <a href="/docs" class="hover:text-[#1c1b18] font-medium text-[#1c1b18]">Docs</a>
+            <a href="/dashboard" class="hover:text-[#1c1b18]">Console</a>
+          </div>
+        </div>
+      </footer>
+    </div>
+    <script>
+      async function copyDocCode(id, btn) {
+        const el = document.getElementById(id);
+        if (!el) return;
+        await navigator.clipboard.writeText(el.textContent || '');
+        const prev = btn.textContent;
+        btn.textContent = 'Copied ✓';
+        setTimeout(() => { btn.textContent = prev; }, 1600);
+      }
     </script>`
   );
 }

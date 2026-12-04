@@ -1,3 +1,6 @@
+import { createReadStream, existsSync, statSync } from "node:fs";
+import { Readable } from "node:stream";
+import { fileURLToPath } from "node:url";
 import { Hono } from "hono";
 import { getCookie } from "hono/cookie";
 import type { ManagedServerSpec } from "@mcp-relay/protocol";
@@ -6,7 +9,7 @@ import type { AppConfig } from "../config.js";
 import type { TunnelHub } from "../core/tunnel-hub.js";
 import { randomToken, sha256Hex } from "../core/crypto.js";
 import { getCurrentUser, SESSION_COOKIE } from "./auth.js";
-import { FAVICON_SVG, renderDashboardPage, renderLandingPage } from "../ui/templates.js";
+import { FAVICON_SVG, renderDashboardPage, renderDocsPage, renderLandingPage } from "../ui/templates.js";
 import { isAdminEmail } from "./admin.js";
 
 const SLUG_RE = /^[a-z0-9][a-z0-9-_]{0,62}$/;
@@ -27,8 +30,55 @@ async function syncUserConfigsToAgent(store: Store, hub: TunnelHub, config: AppC
 
 export function createDashboardRoutes(store: Store, config: AppConfig, hub: TunnelHub): Hono {
   const app = new Hono();
+  const demoVideoPath = fileURLToPath(new URL("../../assets/demo.mp4", import.meta.url));
 
   app.get("/health", (c) => c.json({ ok: true, brand: "Slipport", storage: config.storageMode }));
+
+  app.get("/demo.mp4", (c) => {
+    if (!existsSync(demoVideoPath)) {
+      return c.text("Demo video not found", 404);
+    }
+
+    const { size } = statSync(demoVideoPath);
+    const range = c.req.header("range");
+    const baseHeaders: Record<string, string> = {
+      "Content-Type": "video/mp4",
+      "Accept-Ranges": "bytes",
+      "Cache-Control": "public, max-age=86400",
+    };
+
+    if (range) {
+      const match = /^bytes=(\d*)-(\d*)$/.exec(range.trim());
+      if (!match) {
+        return c.body(null, 416, { "Content-Range": `bytes */${size}` });
+      }
+      const start = match[1] ? Number(match[1]) : 0;
+      const end = match[2] ? Math.min(Number(match[2]), size - 1) : size - 1;
+      if (Number.isNaN(start) || Number.isNaN(end) || start > end || start >= size) {
+        return c.body(null, 416, { "Content-Range": `bytes */${size}` });
+      }
+
+      const chunkSize = end - start + 1;
+      const stream = Readable.toWeb(createReadStream(demoVideoPath, { start, end })) as ReadableStream;
+      return new Response(stream, {
+        status: 206,
+        headers: {
+          ...baseHeaders,
+          "Content-Range": `bytes ${start}-${end}/${size}`,
+          "Content-Length": String(chunkSize),
+        },
+      });
+    }
+
+    const stream = Readable.toWeb(createReadStream(demoVideoPath)) as ReadableStream;
+    return new Response(stream, {
+      status: 200,
+      headers: {
+        ...baseHeaders,
+        "Content-Length": String(size),
+      },
+    });
+  });
 
   app.get("/favicon.svg", (c) => {
     c.header("Content-Type", "image/svg+xml; charset=utf-8");
@@ -42,6 +92,11 @@ export function createDashboardRoutes(store: Store, config: AppConfig, hub: Tunn
   });
 
   app.get("/home", (c) => c.redirect("/"));
+
+  app.get("/docs", async (c) => {
+    const user = await getCurrentUser(store, getCookie(c, SESSION_COOKIE));
+    return c.html(renderDocsPage({ publicUrl: config.publicUrl, isLoggedIn: Boolean(user) }));
+  });
 
   app.get("/dashboard", async (c) => {
     const user = await getCurrentUser(store, getCookie(c, SESSION_COOKIE));

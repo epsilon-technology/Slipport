@@ -24,6 +24,7 @@ COPY --from=builder /app/packages/protocol/package.json ./packages/protocol/
 COPY --from=builder /app/packages/protocol/dist ./packages/protocol/dist
 COPY --from=builder /app/apps/cloud/package.json ./apps/cloud/
 COPY --from=builder /app/apps/cloud/dist ./apps/cloud/dist
+COPY --from=builder /app/apps/cloud/assets ./apps/cloud/assets
 
 EXPOSE 3000
 CMD ["node", "apps/cloud/dist/index.js"]
