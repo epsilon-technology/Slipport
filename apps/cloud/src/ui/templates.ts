@@ -93,7 +93,7 @@ export function renderLandingPage(opts: {
   const demoBodyHtml = videoUrl
     ? isDirectVideo
       ? `<div class="aspect-video bg-[#141412] w-full">
-          <video class="w-full h-full object-cover" src="${escapeHtml(videoUrl)}" controls playsinline preload="metadata"></video>
+          <video class="w-full h-full object-cover block" src="${escapeHtml(videoUrl)}" autoplay muted loop playsinline preload="auto"></video>
         </div>`
       : `<div class="aspect-video bg-[#141412] w-full">
           <iframe class="w-full h-full border-0" src="${escapeHtml(videoUrl)}" title="Slipport Demo Video" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" allowfullscreen></iframe>
@@ -240,7 +240,10 @@ export function renderLandingPage(opts: {
           <!-- Centered Video / Interactive Demo Showcase -->
           <div id="demo" class="mt-16 sm:mt-20 max-w-4xl mx-auto">
             <div class="rounded-[24px] bg-white border border-[#e4e2dc] shadow-[0_24px_70px_-24px_rgba(28,27,24,0.18)] overflow-hidden">
-              <div class="px-6 py-4 bg-[#f4f2ee] border-b border-[#e6e4df] flex items-center justify-between">
+              ${
+                isDirectVideo
+                  ? ""
+                  : `<div class="px-6 py-4 bg-[#f4f2ee] border-b border-[#e6e4df] flex items-center justify-between">
                 <div class="flex items-center gap-2">
                   <span class="w-3 h-3 rounded-full bg-[#dcdad4]"></span>
                   <span class="w-3 h-3 rounded-full bg-[#dcdad4]"></span>
@@ -248,7 +251,8 @@ export function renderLandingPage(opts: {
                 </div>
                 <div class="text-xs font-mono text-[#78756e]">${videoUrl ? "product demo · slipport" : "interactive walkthrough · slipport"}</div>
                 <div class="w-12"></div>
-              </div>
+              </div>`
+              }
               ${demoBodyHtml}
             </div>
           </div>
@@ -1430,7 +1434,6 @@ export function renderDocsPage(opts: {
             <a href="#cli" class="hover:text-[#1c1b18] transition">CLI</a>
             <a href="#clients" class="hover:text-[#1c1b18] transition">AI Clients</a>
             <a href="#troubleshooting" class="hover:text-[#1c1b18] transition">Troubleshooting</a>
-            <a href="#self-hosting" class="hover:text-[#1c1b18] transition">Self-Hosting</a>
           </nav>
           <div class="flex items-center gap-3">
             ${
@@ -1456,7 +1459,6 @@ export function renderDocsPage(opts: {
                 <a href="#clients" class="hover:text-[#1c1b18] transition">Connecting AI Clients</a>
                 <a href="#security" class="hover:text-[#1c1b18] transition">Security &amp; Limits</a>
                 <a href="#troubleshooting" class="hover:text-[#1c1b18] transition">Troubleshooting</a>
-                <a href="#self-hosting" class="hover:text-[#1c1b18] transition">Self-Hosting</a>
               </nav>
             </div>
             <div class="card p-4 bg-[#f8f7f4] space-y-2">
@@ -1673,22 +1675,6 @@ export function renderDocsPage(opts: {
                   </table>
                 </div>
               </div>
-            </section>
-
-            <!-- Self-Hosting -->
-            <section id="self-hosting" class="scroll-mt-28 space-y-5">
-              <div>
-                <h2 class="text-2xl font-semibold tracking-tight">Self-Hosting (Docker / Dokploy)</h2>
-                <p class="text-sm text-[#62605b] mt-1">Deploy your own Slipport Cloud Gateway in minutes using the included <code class="text-xs bg-[#eceae4] px-1.5 py-0.5 rounded">Dockerfile</code> or <code class="text-xs bg-[#eceae4] px-1.5 py-0.5 rounded">docker-compose.yml</code>.</p>
-              </div>
-              ${codeBlock(`PUBLIC_URL=https://mcp.yourdomain.com
-PORT=3000
-STORAGE_MODE=postgres
-DATABASE_URL=postgres://mcprelay:mcprelay_secret@postgres:5432/mcprelay
-SESSION_SECRET=replace-with-openssl-rand-hex-32`, "doc-env")}
-              <p class="text-xs text-[#62605b] leading-relaxed">
-                All 10 PostgreSQL tables auto-create on startup. Optional variables: <code class="bg-[#eceae4] px-1 rounded">GITHUB_CLIENT_ID</code>, <code class="bg-[#eceae4] px-1 rounded">GITHUB_CLIENT_SECRET</code>, <code class="bg-[#eceae4] px-1 rounded">GOOGLE_CLIENT_ID</code>, <code class="bg-[#eceae4] px-1 rounded">GOOGLE_CLIENT_SECRET</code>, and <code class="bg-[#eceae4] px-1 rounded">DEMO_VIDEO_URL</code>.
-              </p>
             </section>
           </div>
         </div>
