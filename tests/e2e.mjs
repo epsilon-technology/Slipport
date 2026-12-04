@@ -294,8 +294,82 @@ async function run() {
     console.log("14. Verify / renders Landing Page with Go to Dashboard CTA even when logged in...");
     const loggedInHome = await fetch(`${BASE_URL}/`, { headers: { Cookie: cookie }, redirect: "manual" });
     assert.equal(loggedInHome.status, 200);
+    assert.equal(loggedInHome.headers.get("cache-control"), "private, no-store");
     const loggedInHomeHtml = await loggedInHome.text();
     assert.ok(loggedInHomeHtml.includes("Go to Dashboard"));
+
+    console.log("15. Verify SEO metadata, JSON-LD, pre-built CSS, compression, async video streaming, robots & sitemap...");
+    const pubHomeRes = await fetch(`${BASE_URL}/`, { headers: { "Accept-Encoding": "gzip" } });
+    assert.equal(pubHomeRes.status, 200);
+    assert.equal(pubHomeRes.headers.get("content-encoding"), "gzip");
+    assert.equal(pubHomeRes.headers.get("x-content-type-options"), "nosniff");
+    assert.equal(pubHomeRes.headers.get("x-frame-options"), "SAMEORIGIN");
+    assert.ok((pubHomeRes.headers.get("cache-control") || "").includes("public"));
+    const pubHomeHtml = await pubHomeRes.text();
+    assert.ok(!pubHomeHtml.includes("cdn.tailwindcss.com"), "Tailwind Play CDN must be removed");
+    assert.ok(pubHomeHtml.includes('/styles.css?v='), "Versioned pre-built CSS must be linked");
+    assert.ok(pubHomeHtml.includes('name="description"'), "Meta description required");
+    assert.ok(pubHomeHtml.includes(`rel="canonical" href="${BASE_URL}/"`), "Canonical URL required");
+    assert.ok(pubHomeHtml.includes('property="og:image"'), "Open Graph image required");
+    assert.ok(pubHomeHtml.includes('name="twitter:card" content="summary_large_image"'), "Twitter card required");
+    assert.ok(pubHomeHtml.includes('poster="/demo-poster.webp"'), "WebP video poster required");
+    assert.ok(pubHomeHtml.includes('<source src="/demo.webm" type="video/webm"'), "WebM primary video source required");
+    assert.ok(pubHomeHtml.includes('<source src="/demo.mp4" type="video/mp4"'), "MP4 fallback video source required");
+    const ldMatch = pubHomeHtml.match(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/);
+    assert.ok(ldMatch, "JSON-LD script must exist on landing page");
+    const ldJson = JSON.parse(ldMatch[1]);
+    const ldTypes = ldJson["@graph"].map((n) => n["@type"]);
+    assert.ok(ldTypes.includes("SoftwareApplication") && ldTypes.includes("FAQPage") && ldTypes.includes("VideoObject"));
+
+    const docsRes = await fetch(`${BASE_URL}/docs`);
+    assert.equal(docsRes.status, 200);
+    const docsHtml = await docsRes.text();
+    assert.ok(docsHtml.includes(`rel="canonical" href="${BASE_URL}/docs"`));
+    assert.ok(docsHtml.includes('"TechArticle"') && docsHtml.includes('"BreadcrumbList"'));
+
+    const loginRes = await fetch(`${BASE_URL}/login`);
+    assert.equal(loginRes.headers.get("x-robots-tag"), "noindex, nofollow");
+    assert.ok((await loginRes.text()).includes('name="robots" content="noindex, nofollow"'));
+
+    const homeRedirect = await fetch(`${BASE_URL}/home`, { redirect: "manual" });
+    assert.equal(homeRedirect.status, 301);
+
+    const cssMatch = pubHomeHtml.match(/href="(\/styles\.css\?v=[^"]+)"/);
+    assert.ok(cssMatch);
+    const cssRes = await fetch(`${BASE_URL}${cssMatch[1]}`);
+    assert.equal(cssRes.status, 200);
+    assert.ok((cssRes.headers.get("content-type") || "").includes("text/css"));
+    assert.ok((cssRes.headers.get("cache-control") || "").includes("immutable"));
+
+    for (const [assetPath, expectedType] of [
+      ["/robots.txt", "text/plain"],
+      ["/sitemap.xml", "application/xml"],
+      ["/llms.txt", "text/plain"],
+      ["/site.webmanifest", "application/manifest+json"],
+      ["/og-image.png", "image/png"],
+      ["/demo-poster.webp", "image/webp"],
+      ["/apple-touch-icon.png", "image/png"],
+      ["/favicon.ico", "image/x-icon"],
+      ["/favicon.svg", "image/svg+xml"],
+    ]) {
+      const r = await fetch(`${BASE_URL}${assetPath}`);
+      assert.equal(r.status, 200, `${assetPath} must return 200`);
+      assert.ok((r.headers.get("content-type") || "").includes(expectedType), `${assetPath} content-type mismatch`);
+    }
+
+    const sitemapXml = await fetch(`${BASE_URL}/sitemap.xml`).then((r) => r.text());
+    assert.ok(sitemapXml.includes(`${BASE_URL}/docs`) && sitemapXml.includes("demo.webm"));
+
+    for (const vidPath of ["/demo.webm", "/demo.mp4"]) {
+      const headRes = await fetch(`${BASE_URL}${vidPath}`, { method: "HEAD" });
+      assert.equal(headRes.status, 200, `HEAD ${vidPath} must return 200`);
+      assert.equal(headRes.headers.get("accept-ranges"), "bytes");
+      const rangeRes = await fetch(`${BASE_URL}${vidPath}`, { headers: { Range: "bytes=0-1023" } });
+      assert.equal(rangeRes.status, 206, `Range ${vidPath} must return 206`);
+      assert.equal(rangeRes.headers.get("content-length"), "1024");
+      const chunk = new Uint8Array(await rangeRes.arrayBuffer());
+      assert.equal(chunk.byteLength, 1024);
+    }
 
     console.log("\n✅ ALL SLIPPORT E2E TESTS PASSED!");
   } finally {

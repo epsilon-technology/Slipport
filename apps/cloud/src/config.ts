@@ -37,7 +37,7 @@ export function loadConfig(): AppConfig {
     githubClientSecret: (process.env.GITHUB_CLIENT_SECRET || "").trim(),
     googleClientId: (process.env.GOOGLE_CLIENT_ID || "").trim(),
     googleClientSecret: (process.env.GOOGLE_CLIENT_SECRET || "").trim(),
-    demoVideoUrl: (process.env.DEMO_VIDEO_URL || "/demo.mp4").trim(),
+    demoVideoUrl: (process.env.DEMO_VIDEO_URL || "/demo.webm").trim(),
     adminEmails: (process.env.ADMIN_EMAILS || "").split(",").map((e) => e.trim().toLowerCase()).filter(Boolean),
   };
 }

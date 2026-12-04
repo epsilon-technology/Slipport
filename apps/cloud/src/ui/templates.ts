@@ -1,3 +1,7 @@
+import { createHash } from "node:crypto";
+import { existsSync, readFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
+
 function escapeHtml(str: string): string {
   return str
     .replace(/&/g, "&amp;")
@@ -6,6 +10,24 @@ function escapeHtml(str: string): string {
     .replace(/"/g, "&quot;")
     .replace(/'/g, "&#39;");
 }
+
+function serializeJsonLd(data: unknown): string {
+  return JSON.stringify(data).replace(/</g, "\\u003c").replace(/>/g, "\\u003e").replace(/&/g, "\\u0026");
+}
+
+function computeCssVersion(): string {
+  try {
+    const cssPath = fileURLToPath(new URL("../../assets/styles.css", import.meta.url));
+    if (existsSync(cssPath)) {
+      return createHash("sha256").update(readFileSync(cssPath)).digest("hex").slice(0, 10);
+    }
+  } catch {
+    // fallback below
+  }
+  return "1";
+}
+
+export const CSS_VERSION = computeCssVersion();
 
 export const FAVICON_SVG = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none">
   <rect width="64" height="64" rx="16" fill="#141413"/>
@@ -19,61 +41,97 @@ const BRAND_MARK = `<svg width="26" height="26" viewBox="0 0 64 64" fill="none" 
   <path d="M 20 46 L 40 46 A 8 8 0 0 0 48 38 A 8 8 0 0 0 40 30 L 28 30" stroke="#8d8a82" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round"/>
 </svg>`;
 
-function layout(title: string, body: string): string {
+interface PageMeta {
+  title: string;
+  exactTitle?: boolean;
+  description: string;
+  canonicalUrl?: string;
+  robots?: string;
+  keywords?: string;
+  ogType?: "website" | "article";
+  ogImage?: string;
+  ogImageAlt?: string;
+  preloadImage?: { href: string; type?: string };
+  jsonLd?: Record<string, unknown>;
+}
+
+const DEFAULT_DESCRIPTION =
+  "Expose local stdio MCP servers to Claude, Gemini, ChatGPT & Cursor over outbound WSS with built-in OAuth 2.1, PKCE S256 & Dynamic Client Registration.";
+
+function layout(metaInput: string | PageMeta, body: string): string {
+  const meta: PageMeta =
+    typeof metaInput === "string"
+      ? { title: metaInput, description: DEFAULT_DESCRIPTION, robots: "noindex, nofollow" }
+      : metaInput;
+
+  const fullTitle = meta.exactTitle ? meta.title : `${meta.title} — Slipport`;
+  const robots = meta.robots || "index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1";
+  const ogType = meta.ogType || "website";
+  const ogImageAlt =
+    meta.ogImageAlt || "Slipport — The local-to-remote MCP server tunnel with OAuth 2.1, Zero Port Forwarding, and Live Sync";
+
+  const socialTags = meta.canonicalUrl
+    ? `
+  <link rel="canonical" href="${escapeHtml(meta.canonicalUrl)}" />
+  <meta property="og:site_name" content="Slipport" />
+  <meta property="og:type" content="${ogType}" />
+  <meta property="og:locale" content="en_US" />
+  <meta property="og:url" content="${escapeHtml(meta.canonicalUrl)}" />
+  <meta property="og:title" content="${escapeHtml(fullTitle)}" />
+  <meta property="og:description" content="${escapeHtml(meta.description)}" />${
+    meta.ogImage
+      ? `
+  <meta property="og:image" content="${escapeHtml(meta.ogImage)}" />
+  <meta property="og:image:secure_url" content="${escapeHtml(meta.ogImage)}" />
+  <meta property="og:image:type" content="image/png" />
+  <meta property="og:image:width" content="1200" />
+  <meta property="og:image:height" content="630" />
+  <meta property="og:image:alt" content="${escapeHtml(ogImageAlt)}" />`
+      : ""
+  }
+  <meta name="twitter:card" content="${meta.ogImage ? "summary_large_image" : "summary"}" />
+  <meta name="twitter:title" content="${escapeHtml(fullTitle)}" />
+  <meta name="twitter:description" content="${escapeHtml(meta.description)}" />${
+    meta.ogImage
+      ? `
+  <meta name="twitter:image" content="${escapeHtml(meta.ogImage)}" />
+  <meta name="twitter:image:alt" content="${escapeHtml(ogImageAlt)}" />`
+      : ""
+  }`
+    : "";
+
+  const preloadTag = meta.preloadImage
+    ? `\n  <link rel="preload" as="image" href="${escapeHtml(meta.preloadImage.href)}"${meta.preloadImage.type ? ` type="${escapeHtml(meta.preloadImage.type)}"` : ""} fetchpriority="high" />`
+    : "";
+
+  const keywordsTag = meta.keywords ? `\n  <meta name="keywords" content="${escapeHtml(meta.keywords)}" />` : "";
+
+  const jsonLdTag = meta.jsonLd
+    ? `\n  <script type="application/ld+json">${serializeJsonLd(meta.jsonLd)}</script>`
+    : "";
+
+  const fontsHref =
+    "https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap";
+
   return `<!DOCTYPE html>
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>${escapeHtml(title)} — Slipport</title>
+  <title>${escapeHtml(fullTitle)}</title>
+  <meta name="description" content="${escapeHtml(meta.description)}" />${keywordsTag}
+  <meta name="robots" content="${escapeHtml(robots)}" />
+  <meta name="theme-color" content="#f8f7f4" />
+  <meta name="application-name" content="Slipport" />
   <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+  <link rel="icon" href="/favicon.ico" sizes="32x32" />
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png" sizes="180x180" />
+  <link rel="manifest" href="/site.webmanifest" />${socialTags}${preloadTag}
+  <link rel="stylesheet" href="/styles.css?v=${CSS_VERSION}" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
-  <script src="https://cdn.tailwindcss.com"></script>
-  <style>
-    :root {
-      --bg-canvas: #f8f7f4;
-      --bg-card: #ffffff;
-      --border-hairline: #e6e4df;
-      --ink-primary: #1c1b18;
-      --ink-muted: #62605b;
-    }
-    body {
-      background: var(--bg-canvas);
-      color: var(--ink-primary);
-      font-family: 'Inter', ui-sans-serif, system-ui, -apple-system, sans-serif;
-      -webkit-font-smoothing: antialiased;
-    }
-    code, pre, .font-mono {
-      font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
-    }
-    .card {
-      background: var(--bg-card);
-      border: 1px solid var(--border-hairline);
-      border-radius: 16px;
-      box-shadow: 0 1px 2px rgba(28, 27, 24, 0.03);
-    }
-    .btn-primary {
-      background: #1c1b18;
-      color: #ffffff;
-      transition: background 150ms ease, transform 150ms ease;
-    }
-    .btn-primary:hover { background: #33322d; }
-    .btn-accent {
-      background: #2563eb;
-      color: #ffffff;
-      transition: background 150ms ease;
-    }
-    .btn-accent:hover { background: #1d4ed8; }
-    .btn-secondary {
-      background: #ffffff;
-      color: #1c1b18;
-      border: 1px solid #dcdad4;
-      transition: background 150ms ease, border-color 150ms ease;
-    }
-    .btn-secondary:hover { background: #f3f1ed; border-color: #cbc8c0; }
-  </style>
+  <link rel="stylesheet" href="${fontsHref}" media="print" onload="this.media='all'" />
+  <noscript><link rel="stylesheet" href="${fontsHref}" /></noscript>${jsonLdTag}
 </head>
 <body class="min-h-screen">
   ${body}
@@ -81,23 +139,61 @@ function layout(title: string, body: string): string {
 </html>`;
 }
 
+const LANDING_FAQS = [
+  {
+    q: "How do I connect a local stdio MCP server to Claude Web, Gemini, or ChatGPT?",
+    a: "Run npx slipport login once to link your computer, start npx slipport up, and add your local MCP server (such as Blender, PostgreSQL, or Filesystem) in the Slipport web console. Paste the generated https://<gateway>/<slug>/mcp URL into Claude or Gemini as a custom connector and approve the OAuth 2.1 prompt.",
+  },
+  {
+    q: "Why use Slipport instead of ngrok or cloudflared for MCP servers?",
+    a: "Raw HTTP tunnels like ngrok and cloudflared expose raw ports without the MCP authentication flow AI clients expect. Slipport implements RFC 9728 Protected Resource Metadata, RFC 8414 Authorization Server Metadata, RFC 7591 Dynamic Client Registration, and mandatory PKCE S256 out of the box—plus live web console syncing without restarting local JSON configs.",
+  },
+  {
+    q: "Does Slipport require router port forwarding or expose my IP address?",
+    a: "No. Your local Slipport CLI opens an outbound-only TLS WebSocket connection on port 443. No inbound ports are opened, your public IP is never exposed, and you can disable remote config syncing with --local-only or sever all access instantly with Ctrl+C.",
+  },
+  {
+    q: "Which AI clients and automation tools work with Slipport?",
+    a: "Slipport works natively with Claude Web and Mobile, Google Gemini, and ChatGPT via built-in OAuth 2.1 + Dynamic Client Registration, as well as Cursor, n8n, and custom scripts using scoped Static Bearer Tokens.",
+  },
+  {
+    q: "Is Slipport free to use?",
+    a: "Yes. Slipport is free during Free Beta with up to 5 local MCP servers per account, full OAuth 2.1 + PKCE S256 + DCR, live console sync, static Bearer tokens, and 1-click GitHub or Google sign-in—no credit card required.",
+  },
+];
+
 export function renderLandingPage(opts: {
   publicUrl: string;
   isLoggedIn: boolean;
   demoVideoUrl?: string;
 }): string {
-  const host = opts.publicUrl.replace(/^https?:\/\//, "");
+  const cleanPublicUrl = opts.publicUrl.replace(/\/+$/, "");
+  const host = cleanPublicUrl.replace(/^https?:\/\//, "");
   const videoUrl = (opts.demoVideoUrl || "").trim();
+  const isLocalBuiltInVideo = videoUrl === "/demo.webm" || videoUrl === "/demo.mp4";
   const isDirectVideo = /\.(mp4|webm|ogg)(\?.*)?$/i.test(videoUrl);
 
+  const localVideoSources =
+    videoUrl === "/demo.mp4"
+      ? `<source src="/demo.mp4" type="video/mp4" />
+          <source src="/demo.webm" type="video/webm" />`
+      : `<source src="/demo.webm" type="video/webm" />
+          <source src="/demo.mp4" type="video/mp4" />`;
+
   const demoBodyHtml = videoUrl
-    ? isDirectVideo
+    ? isLocalBuiltInVideo
       ? `<div class="aspect-video bg-[#f8f7f4] w-full">
-          <video id="hero-demo-video" class="w-full h-full object-cover block" src="${escapeHtml(videoUrl)}" autoplay muted loop playsinline controls preload="auto"></video>
+          <video id="hero-demo-video" class="w-full h-full object-cover block" width="1920" height="1080" poster="/demo-poster.webp" autoplay muted loop playsinline controls preload="metadata" aria-label="Slipport local-to-remote MCP server tunnel product demo">
+            ${localVideoSources}
+          </video>
         </div>`
-      : `<div class="aspect-video bg-[#141412] w-full">
-          <iframe class="w-full h-full border-0" src="${escapeHtml(videoUrl)}" title="Slipport Demo Video" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" allowfullscreen></iframe>
-        </div>`
+      : isDirectVideo
+        ? `<div class="aspect-video bg-[#f8f7f4] w-full">
+            <video id="hero-demo-video" class="w-full h-full object-cover block" width="1920" height="1080" src="${escapeHtml(videoUrl)}" autoplay muted loop playsinline controls preload="metadata" aria-label="Slipport product demo video"></video>
+          </div>`
+        : `<div class="aspect-video bg-[#141412] w-full">
+            <iframe class="w-full h-full border-0" src="${escapeHtml(videoUrl)}" title="Slipport Demo Video" loading="lazy" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" allowfullscreen></iframe>
+          </div>`
     : `<div class="bg-[#151513] text-[#e7e5e0] p-7 sm:p-11">
         <!-- Interactive Scene Switcher -->
         <div class="flex flex-wrap items-center justify-between gap-4 pb-6 mb-7 border-b border-[#272622]">
@@ -178,35 +274,146 @@ export function renderLandingPage(opts: {
         </div>
       </div>`;
 
+  const landingDescription =
+    "Expose local stdio MCP servers (Blender, Postgres, Filesystem) to Claude, Gemini & Cursor over outbound WSS with built-in OAuth 2.1 & DCR. Free Beta.";
+
+  const jsonLdGraph: Array<Record<string, unknown>> = [
+    {
+      "@type": "Organization",
+      "@id": `${cleanPublicUrl}/#organization`,
+      name: "Slipport",
+      url: `${cleanPublicUrl}/`,
+      logo: {
+        "@type": "ImageObject",
+        url: `${cleanPublicUrl}/apple-touch-icon.png`,
+        width: 180,
+        height: 180,
+      },
+      description: landingDescription,
+    },
+    {
+      "@type": "WebSite",
+      "@id": `${cleanPublicUrl}/#website`,
+      url: `${cleanPublicUrl}/`,
+      name: "Slipport",
+      description: landingDescription,
+      publisher: { "@id": `${cleanPublicUrl}/#organization` },
+      inLanguage: "en-US",
+    },
+    {
+      "@type": "SoftwareApplication",
+      "@id": `${cleanPublicUrl}/#software`,
+      name: "Slipport",
+      applicationCategory: "DeveloperApplication",
+      applicationSubCategory: "MCP Server Tunnel & OAuth 2.1 Gateway",
+      operatingSystem: "macOS, Windows, Linux",
+      softwareVersion: "0.1.1",
+      url: `${cleanPublicUrl}/`,
+      description: landingDescription,
+      image: `${cleanPublicUrl}/og-image.png`,
+      screenshot: `${cleanPublicUrl}/og-image.png`,
+      publisher: { "@id": `${cleanPublicUrl}/#organization` },
+      offers: {
+        "@type": "Offer",
+        price: "0",
+        priceCurrency: "USD",
+        availability: "https://schema.org/InStock",
+        description: "Free Beta — up to 5 local MCP servers, built-in OAuth 2.1 + PKCE S256 + DCR, and live console sync.",
+      },
+      featureList: [
+        "Outbound-only TLS WebSocket tunnel on port 443 with zero router port forwarding",
+        "Built-in OAuth 2.1 with mandatory PKCE S256, RFC 9728, RFC 8414, and RFC 7591 Dynamic Client Registration",
+        "Streamable HTTP MCP remote endpoints for Claude Web & Mobile, Google Gemini, ChatGPT, Cursor, and n8n",
+        "Dashboard-managed MCP server configuration with instant live CLI sync",
+        "Scoped static Bearer tokens with one-click revocation",
+      ],
+    },
+    {
+      "@type": "FAQPage",
+      "@id": `${cleanPublicUrl}/#faq`,
+      mainEntity: LANDING_FAQS.map((item) => ({
+        "@type": "Question",
+        name: item.q,
+        acceptedAnswer: {
+          "@type": "Answer",
+          text: item.a,
+        },
+      })),
+    },
+  ];
+
+  if (isLocalBuiltInVideo) {
+    jsonLdGraph.push({
+      "@type": "VideoObject",
+      "@id": `${cleanPublicUrl}/#demo-video`,
+      name: "Slipport — Local-to-Remote MCP Server Tunnel Demo",
+      description:
+        "Walkthrough showing how Slipport turns local stdio MCP servers like Blender, PostgreSQL, and Filesystem into secure OAuth 2.1 remote endpoints for Claude, Gemini, ChatGPT, and Cursor.",
+      thumbnailUrl: [`${cleanPublicUrl}/demo-poster.webp`, `${cleanPublicUrl}/og-image.png`],
+      contentUrl: `${cleanPublicUrl}${videoUrl}`,
+      embedUrl: `${cleanPublicUrl}/#demo`,
+      duration: "PT44S",
+      uploadDate: "2026-12-04T00:00:00Z",
+      publisher: { "@id": `${cleanPublicUrl}/#organization` },
+    });
+  }
+
+  const faqHtml = LANDING_FAQS.map(
+    (item, idx) => `<details class="group rounded-2xl border border-[#e6e4df] bg-white px-6 py-5 sm:px-7 sm:py-6"${idx === 0 ? " open" : ""}>
+                <summary class="flex cursor-pointer list-none items-center justify-between gap-4 text-left text-base font-semibold text-[#1c1b18]">
+                  <span>${escapeHtml(item.q)}</span>
+                  <span aria-hidden="true" class="shrink-0 text-xl leading-none text-[#78756e] transition-transform duration-200 group-open:rotate-45">+</span>
+                </summary>
+                <p class="mt-3.5 text-sm leading-relaxed text-[#62605b]">${escapeHtml(item.a)}</p>
+              </details>`
+  ).join("\n              ");
+
   return layout(
-    "Local-to-Remote MCP Server Tunnel",
-    `<div class="min-h-screen flex flex-col">
+    {
+      title: "Slipport — Local-to-Remote MCP Server Tunnel with OAuth 2.1",
+      exactTitle: true,
+      description: landingDescription,
+      keywords:
+        "MCP server tunnel, local to remote MCP, Model Context Protocol, OAuth 2.1 MCP, Claude custom connector MCP, Gemini MCP server, Cursor remote MCP, ngrok alternative for MCP, stdio MCP gateway",
+      canonicalUrl: `${cleanPublicUrl}/`,
+      ogType: "website",
+      ogImage: `${cleanPublicUrl}/og-image.png`,
+      preloadImage: isLocalBuiltInVideo ? { href: "/demo-poster.webp", type: "image/webp" } : undefined,
+      jsonLd: {
+        "@context": "https://schema.org",
+        "@graph": jsonLdGraph,
+      },
+    },
+    `<a href="#main-content" class="sr-only focus:not-sr-only focus:fixed focus:top-4 focus:left-4 focus:z-50 focus:rounded-xl focus:bg-[#1c1b18] focus:px-4 focus:py-2.5 focus:text-sm focus:font-medium focus:text-white">Skip to main content</a>
+    <div class="min-h-screen flex flex-col">
       <!-- Clean Sticky Navigation -->
       <header class="sticky top-0 z-30 bg-[#f8f7f4]/90 backdrop-blur border-b border-[#e6e4df]">
-        <div class="max-w-5xl mx-auto px-6 sm:px-10 h-20 flex items-center justify-between">
-          <a href="/" class="flex items-center gap-3">
+        <div class="max-w-5xl mx-auto px-6 sm:px-10 h-20 flex items-center justify-between gap-4">
+          <a href="/" class="flex items-center gap-3" aria-label="Slipport home">
             ${BRAND_MARK}
             <span class="text-lg font-semibold tracking-tight text-[#1c1b18]">Slipport</span>
           </a>
-          <nav class="hidden md:flex items-center gap-9 text-sm text-[#62605b]">
+          <nav aria-label="Primary" class="hidden md:flex items-center gap-8 text-sm text-[#62605b]">
             <a href="#demo" class="hover:text-[#1c1b18] transition">Demo</a>
             <a href="#architecture" class="hover:text-[#1c1b18] transition">Architecture</a>
             <a href="#why" class="hover:text-[#1c1b18] transition">Why Slipport</a>
             <a href="#security" class="hover:text-[#1c1b18] transition">Security</a>
+            <a href="#faq" class="hover:text-[#1c1b18] transition">FAQ</a>
             <a href="/docs" class="hover:text-[#1c1b18] transition font-medium text-[#1c1b18]">Docs</a>
           </nav>
-          <div class="flex items-center gap-3">
+          <div class="flex items-center gap-2.5 sm:gap-3">
+            <a href="/docs" class="md:hidden text-sm font-medium text-[#474540] hover:text-[#1c1b18] px-2 py-2">Docs</a>
             ${
               opts.isLoggedIn
-                ? `<a href="/dashboard" class="btn-primary text-sm font-medium px-5 py-2.5 rounded-xl">Go to Dashboard →</a>`
-                : `<a href="/login" class="text-sm font-medium text-[#62605b] hover:text-[#1c1b18] px-4 py-2.5">Sign in</a>
-                   <a href="/register" class="btn-primary text-sm font-medium px-5 py-2.5 rounded-xl">Start free</a>`
+                ? `<a href="/dashboard" class="btn-primary text-sm font-medium px-4 sm:px-5 py-2.5 rounded-xl">Go to Dashboard →</a>`
+                : `<a href="/login" class="hidden sm:inline text-sm font-medium text-[#62605b] hover:text-[#1c1b18] px-3.5 py-2.5">Sign in</a>
+                   <a href="/register" class="btn-primary text-sm font-medium px-4 sm:px-5 py-2.5 rounded-xl">Start free</a>`
             }
           </div>
         </div>
       </header>
 
-      <main class="flex-1">
+      <main id="main-content" class="flex-1">
         <!-- Centered Hero (3-Second Clarity) -->
         <section class="max-w-5xl mx-auto px-6 sm:px-10 pt-20 pb-24 sm:pt-28 sm:pb-32">
           <div class="max-w-3xl mx-auto text-center">
@@ -382,15 +589,35 @@ export function renderLandingPage(opts: {
                 <p class="text-sm text-[#62605b] leading-relaxed">Toggle any MCP server off from the web console or press <code class="text-xs bg-white border border-[#e6e4df] px-1.5 py-0.5 rounded">Ctrl+C</code> locally to sever access immediately.</p>
               </div>
             </div>
+          </div>
+        </section>
 
-            <!-- Centered Free Beta CTA -->
-            <div class="mt-24 rounded-3xl bg-[#1c1b18] text-white p-12 sm:p-16 text-center space-y-6">
+        <!-- Frequently Asked Questions (Semantic SEO & Developer Clarity) -->
+        <section id="faq" class="border-t border-[#e6e4df]">
+          <div class="max-w-3xl mx-auto px-6 sm:px-10 py-24 sm:py-28">
+            <div class="text-center mb-12">
+              <p class="text-xs font-semibold uppercase tracking-widest text-[#2563eb] mb-3">FAQ</p>
+              <h2 class="text-3xl sm:text-4xl font-semibold tracking-tight">Frequently asked questions</h2>
+            </div>
+            <div class="space-y-3.5">
+              ${faqHtml}
+            </div>
+          </div>
+        </section>
+
+        <!-- Centered Free Beta CTA -->
+        <section aria-label="Get started with Slipport" class="border-t border-[#e6e4df] bg-white">
+          <div class="max-w-5xl mx-auto px-6 sm:px-10 py-20 sm:py-24">
+            <div class="rounded-3xl bg-[#1c1b18] text-white p-12 sm:p-16 text-center space-y-6">
               <div class="inline-block text-xs uppercase tracking-[0.2em] text-[#93c5fd] font-medium">Free Beta</div>
-              <h3 class="text-3xl sm:text-4xl font-semibold tracking-tight max-w-2xl mx-auto">Start tunneling local MCP servers in under a minute.</h3>
+              <h2 class="text-3xl sm:text-4xl font-semibold tracking-tight max-w-2xl mx-auto">Start tunneling local MCP servers in under a minute.</h2>
               <p class="text-sm sm:text-base text-[#b8b5ad] max-w-xl mx-auto leading-relaxed">Free during Beta—up to 5 local MCP servers, built-in OAuth 2.1 + DCR, live console sync, and GitHub/Google 1-click sign in.</p>
-              <div class="pt-2">
+              <div class="pt-2 flex flex-wrap items-center justify-center gap-4">
                 <a href="${opts.isLoggedIn ? "/dashboard" : "/register"}" class="inline-block bg-white hover:bg-[#f2f0ec] text-[#1c1b18] font-medium text-sm sm:text-base px-8 py-4 rounded-xl transition">
                   ${opts.isLoggedIn ? "Go to Dashboard →" : "Create free account →"}
+                </a>
+                <a href="/docs" class="inline-block border border-[#3a3934] hover:border-[#62605b] text-[#e7e5e0] font-medium text-sm sm:text-base px-7 py-4 rounded-xl transition">
+                  Read Documentation
                 </a>
               </div>
             </div>
@@ -399,13 +626,21 @@ export function renderLandingPage(opts: {
       </main>
 
       <footer class="border-t border-[#e6e4df] py-12">
-        <div class="max-w-5xl mx-auto px-6 sm:px-10 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-[#78756e]">
+        <div class="max-w-5xl mx-auto px-6 sm:px-10 flex flex-col md:flex-row items-center justify-between gap-6 text-xs text-[#62605b]">
           <div class="flex items-center gap-2.5">
             ${BRAND_MARK}
             <span class="font-medium text-[#1c1b18]">Slipport</span>
             <span>· Local-to-Remote MCP Server Tunnel</span>
           </div>
-          <div>OAuth 2.1 · Streamable HTTP · Outbound WSS</div>
+          <nav aria-label="Footer" class="flex flex-wrap items-center justify-center gap-x-6 gap-y-2">
+            <a href="#demo" class="hover:text-[#1c1b18] transition">Demo</a>
+            <a href="#architecture" class="hover:text-[#1c1b18] transition">Architecture</a>
+            <a href="#why" class="hover:text-[#1c1b18] transition">Why Slipport</a>
+            <a href="#security" class="hover:text-[#1c1b18] transition">Security</a>
+            <a href="#faq" class="hover:text-[#1c1b18] transition">FAQ</a>
+            <a href="/docs" class="hover:text-[#1c1b18] font-medium text-[#1c1b18] transition">Docs</a>
+            <a href="${opts.isLoggedIn ? "/dashboard" : "/login"}" class="hover:text-[#1c1b18] transition">${opts.isLoggedIn ? "Console" : "Sign in"}</a>
+          </nav>
         </div>
       </footer>
     </div>
@@ -454,13 +689,29 @@ export function renderLandingPage(opts: {
 
       const heroVideo = document.getElementById('hero-demo-video');
       if (heroVideo) {
-        const tryAutoplay = () => {
-          heroVideo.muted = true;
-          const p = heroVideo.play();
-          if (p && typeof p.catch === 'function') p.catch(() => {});
-        };
-        heroVideo.addEventListener('canplay', tryAutoplay, { once: true });
-        tryAutoplay();
+        const prefersReducedMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+        if (prefersReducedMotion) {
+          heroVideo.removeAttribute('autoplay');
+          heroVideo.pause();
+        } else {
+          const tryAutoplay = () => {
+            heroVideo.muted = true;
+            const p = heroVideo.play();
+            if (p && typeof p.catch === 'function') p.catch(() => {});
+          };
+          if ('IntersectionObserver' in window) {
+            const observer = new IntersectionObserver((entries) => {
+              for (const entry of entries) {
+                if (entry.isIntersecting) tryAutoplay();
+                else heroVideo.pause();
+              }
+            }, { threshold: 0.25 });
+            observer.observe(heroVideo);
+          } else {
+            heroVideo.addEventListener('canplay', tryAutoplay, { once: true });
+            tryAutoplay();
+          }
+        }
       }
     </script>`
   );
@@ -495,7 +746,13 @@ export function renderAuthPage(opts: {
       </div>`
     : "";
   return layout(
-    isLogin ? "Sign In" : "Create Account",
+    {
+      title: isLogin ? "Sign In" : "Create Account",
+      description: isLogin
+        ? "Sign in to your Slipport console to manage local MCP tunnels and OAuth 2.1 clients."
+        : "Create a free Slipport account to expose local MCP servers to Claude, Gemini, and Cursor.",
+      robots: "noindex, nofollow",
+    },
     `<div class="min-h-screen flex flex-col items-center justify-center px-6 py-16">
       <a href="/" class="flex items-center gap-3 mb-10">
         ${BRAND_MARK}
@@ -548,7 +805,11 @@ export function renderOAuthConsentPage(opts: {
   codeChallengeMethod: string;
 }): string {
   return layout(
-    "Authorize MCP Client",
+    {
+      title: "Authorize MCP Client",
+      description: "Approve or deny OAuth 2.1 access for an AI client connecting to your Slipport MCP servers.",
+      robots: "noindex, nofollow",
+    },
     `<div class="min-h-screen flex flex-col items-center justify-center px-6 py-16">
       <div class="flex items-center gap-3 mb-10">
         ${BRAND_MARK}
@@ -587,7 +848,11 @@ export function renderOAuthConsentPage(opts: {
 
 export function renderDeviceApprovePage(opts: { userEmail: string; userCode?: string; message?: string; error?: string }): string {
   return layout(
-    "Authorize CLI Device",
+    {
+      title: "Authorize CLI Device",
+      description: "Approve your local Slipport CLI device login.",
+      robots: "noindex, nofollow",
+    },
     `<div class="min-h-screen flex flex-col items-center justify-center px-6 py-16">
       <a href="/dashboard" class="flex items-center gap-3 mb-10">
         ${BRAND_MARK}
@@ -618,7 +883,11 @@ export function renderDashboardPage(opts: {
   isAdmin?: boolean;
 }): string {
   return layout(
-    "Dashboard",
+    {
+      title: "Dashboard",
+      description: "Manage local MCP servers, static Bearer tokens, and OAuth 2.1 AI clients in Slipport.",
+      robots: "noindex, nofollow",
+    },
     `<div class="min-h-screen flex flex-col">
       <!-- Tailscale-style Top Header -->
       <header class="bg-white border-b border-[#e6e4df]">
@@ -1216,7 +1485,11 @@ export function renderAdminPage(opts: {
   publicUrl: string;
 }): string {
   return layout(
-    "Owner Admin",
+    {
+      title: "Owner Admin",
+      description: "Slipport platform overview and live tunnel session monitoring.",
+      robots: "noindex, nofollow",
+    },
     `<div class="min-h-screen flex flex-col">
       <header class="bg-white border-b border-[#e6e4df]">
         <div class="max-w-5xl mx-auto px-6 sm:px-10 h-18 py-4 flex items-center justify-between gap-4">
@@ -1417,7 +1690,10 @@ export function renderDocsPage(opts: {
   publicUrl: string;
   isLoggedIn: boolean;
 }): string {
-  const pub = escapeHtml(opts.publicUrl);
+  const cleanPublicUrl = opts.publicUrl.replace(/\/+$/, "");
+  const pub = escapeHtml(cleanPublicUrl);
+  const docsDescription =
+    "Slipport docs: 60-second quickstart, CLI reference, OAuth 2.1 & Bearer setup for Claude, Gemini & Cursor, security architecture, and troubleshooting.";
   const codeBlock = (code: string, id: string) =>
     `<div class="bg-[#181816] text-[#e7e5e0] rounded-xl p-4 sm:p-5 font-mono text-xs sm:text-sm flex items-start justify-between gap-4 overflow-x-auto">
       <pre id="${id}" class="whitespace-pre leading-relaxed">${escapeHtml(code)}</pre>
@@ -1425,8 +1701,44 @@ export function renderDocsPage(opts: {
     </div>`;
 
   return layout(
-    "Documentation",
-    `<div class="min-h-screen flex flex-col">
+    {
+      title: "Documentation — Slipport MCP Server Tunnel & CLI Reference",
+      exactTitle: true,
+      description: docsDescription,
+      keywords:
+        "Slipport documentation, npx slipport up, MCP tunnel CLI, OAuth 2.1 MCP setup, Claude MCP connector guide, Gemini MCP guide, Cursor MCP Bearer token",
+      canonicalUrl: `${cleanPublicUrl}/docs`,
+      ogType: "article",
+      ogImage: `${cleanPublicUrl}/og-image.png`,
+      jsonLd: {
+        "@context": "https://schema.org",
+        "@graph": [
+          {
+            "@type": "TechArticle",
+            headline: "Slipport Documentation — Local-to-Remote MCP Server Tunnel",
+            description: docsDescription,
+            url: `${cleanPublicUrl}/docs`,
+            image: `${cleanPublicUrl}/og-image.png`,
+            author: { "@type": "Organization", name: "Slipport", url: `${cleanPublicUrl}/` },
+            publisher: {
+              "@type": "Organization",
+              name: "Slipport",
+              logo: { "@type": "ImageObject", url: `${cleanPublicUrl}/apple-touch-icon.png` },
+            },
+            inLanguage: "en-US",
+          },
+          {
+            "@type": "BreadcrumbList",
+            itemListElement: [
+              { "@type": "ListItem", position: 1, name: "Home", item: `${cleanPublicUrl}/` },
+              { "@type": "ListItem", position: 2, name: "Documentation", item: `${cleanPublicUrl}/docs` },
+            ],
+          },
+        ],
+      },
+    },
+    `<a href="#main-content" class="sr-only focus:not-sr-only focus:fixed focus:top-4 focus:left-4 focus:z-50 focus:rounded-xl focus:bg-[#1c1b18] focus:px-4 focus:py-2.5 focus:text-sm focus:font-medium focus:text-white">Skip to documentation</a>
+    <div class="min-h-screen flex flex-col">
       <!-- Sticky Top Navigation -->
       <header class="sticky top-0 z-30 bg-[#f8f7f4]/90 backdrop-blur border-b border-[#e6e4df]">
         <div class="max-w-5xl mx-auto px-6 sm:px-10 h-20 flex items-center justify-between gap-4">
@@ -1437,7 +1749,7 @@ export function renderDocsPage(opts: {
             </a>
             <span class="text-xs font-medium text-[#2563eb] bg-[#eff4ff] border border-[#d6e4ff] px-2.5 py-0.5 rounded-full">Docs</span>
           </div>
-          <nav class="hidden md:flex items-center gap-7 text-sm text-[#62605b]">
+          <nav aria-label="Documentation sections" class="hidden md:flex items-center gap-7 text-sm text-[#62605b]">
             <a href="#quickstart" class="hover:text-[#1c1b18] transition">Quickstart</a>
             <a href="#cli" class="hover:text-[#1c1b18] transition">CLI</a>
             <a href="#clients" class="hover:text-[#1c1b18] transition">AI Clients</a>
@@ -1454,7 +1766,7 @@ export function renderDocsPage(opts: {
         </div>
       </header>
 
-      <main class="flex-1 max-w-5xl w-full mx-auto px-6 sm:px-10 py-12 sm:py-16">
+      <main id="main-content" class="flex-1 max-w-5xl w-full mx-auto px-6 sm:px-10 py-12 sm:py-16">
         <div class="grid lg:grid-cols-[210px_1fr] gap-10 lg:gap-12 items-start">
           <!-- Sticky Sidebar TOC -->
           <aside class="hidden lg:block sticky top-28 space-y-6">

@@ -3,8 +3,9 @@
   "version": "0.1.0",
   "type": "module",
   "scripts": {
-    "build": "tsc -p tsconfig.json",
-    "dev": "tsc -p tsconfig.json && node dist/index.js",
+    "build:css": "tailwindcss -c tailwind.config.cjs -i src/ui/input.css -o assets/styles.css --minify",
+    "build": "npm run build:css && tsc -p tsconfig.json",
+    "dev": "npm run build && node dist/index.js",
     "start": "node dist/index.js"
   },
   "dependencies": {
@@ -20,6 +21,7 @@
     "@types/node": "^22.10.5",
     "@types/pg": "^8.11.10",
     "@types/ws": "^8.5.13",
+    "tailwindcss": "^3.4.17",
     "typescript": "^5.7.3"
   }
 }

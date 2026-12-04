@@ -1,6 +1,8 @@
-import { closeSync, existsSync, openSync, readFileSync, readSync, statSync } from "node:fs";
+import { createReadStream, existsSync, readFileSync } from "node:fs";
+import { stat } from "node:fs/promises";
+import { Readable } from "node:stream";
 import { fileURLToPath } from "node:url";
-import { Hono } from "hono";
+import { Hono, type Context } from "hono";
 import { getCookie } from "hono/cookie";
 import type { ManagedServerSpec } from "@mcp-relay/protocol";
 import type { Store } from "../db/store.js";
@@ -8,10 +10,114 @@ import type { AppConfig } from "../config.js";
 import type { TunnelHub } from "../core/tunnel-hub.js";
 import { randomToken, sha256Hex } from "../core/crypto.js";
 import { getCurrentUser, SESSION_COOKIE } from "./auth.js";
-import { FAVICON_SVG, renderDashboardPage, renderDocsPage, renderLandingPage } from "../ui/templates.js";
+import { CSS_VERSION, FAVICON_SVG, renderDashboardPage, renderDocsPage, renderLandingPage } from "../ui/templates.js";
 import { isAdminEmail } from "./admin.js";
 
 const SLUG_RE = /^[a-z0-9][a-z0-9-_]{0,62}$/;
+
+interface CachedAsset {
+  body: Uint8Array<ArrayBuffer>;
+  etag: string;
+}
+
+function loadStaticAsset(filePath: string): CachedAsset | null {
+  if (!existsSync(filePath)) return null;
+  const buf = readFileSync(filePath);
+  const etag = `"${sha256Hex(buf.toString("base64")).slice(0, 16)}"`;
+  return { body: new Uint8Array(buf), etag };
+}
+
+function escapeXml(str: string): string {
+  return str
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&apos;");
+}
+
+async function serveVideoStream(c: Context, filePath: string, contentType: string): Promise<Response> {
+  let info;
+  try {
+    info = await stat(filePath);
+  } catch {
+    return c.text("Demo video not found", 404);
+  }
+
+  const size = info.size;
+  const etag = `W/"${size.toString(16)}-${Math.floor(info.mtimeMs).toString(16)}"`;
+  const lastModified = info.mtime.toUTCString();
+  const baseHeaders: Record<string, string> = {
+    "Content-Type": contentType,
+    "Accept-Ranges": "bytes",
+    "Cache-Control": "public, max-age=604800, stale-while-revalidate=86400",
+    ETag: etag,
+    "Last-Modified": lastModified,
+  };
+
+  const range = c.req.header("range");
+  if (!range && c.req.header("if-none-match") === etag) {
+    return new Response(null, { status: 304, headers: baseHeaders });
+  }
+
+  if (c.req.method === "HEAD") {
+    return new Response(null, {
+      status: 200,
+      headers: {
+        ...baseHeaders,
+        "Content-Length": String(size),
+      },
+    });
+  }
+
+  if (range) {
+    const match = /^bytes=(\d*)-(\d*)$/.exec(range.trim());
+    if (!match) {
+      return c.body(null, 416, { "Content-Range": `bytes */${size}` });
+    }
+    const maxChunk = 1024 * 1024; // 1 MB streaming chunks for responsive seeking
+    let start: number;
+    let end: number;
+
+    if (!match[1] && match[2]) {
+      // Suffix byte range: bytes=-N
+      const suffix = Number(match[2]);
+      start = Math.max(0, size - suffix);
+      end = size - 1;
+    } else {
+      start = match[1] ? Number(match[1]) : 0;
+      const requestedEnd = match[2] ? Number(match[2]) : Math.min(start + maxChunk - 1, size - 1);
+      end = Math.min(requestedEnd, size - 1);
+    }
+
+    if (Number.isNaN(start) || Number.isNaN(end) || start > end || start >= size) {
+      return c.body(null, 416, { "Content-Range": `bytes */${size}` });
+    }
+
+    const chunkSize = end - start + 1;
+    const nodeStream = createReadStream(filePath, { start, end });
+    const webStream = Readable.toWeb(nodeStream) as unknown as BodyInit;
+
+    return new Response(webStream, {
+      status: 206,
+      headers: {
+        ...baseHeaders,
+        "Content-Range": `bytes ${start}-${end}/${size}`,
+        "Content-Length": String(chunkSize),
+      },
+    });
+  }
+
+  const nodeStream = createReadStream(filePath);
+  const webStream = Readable.toWeb(nodeStream) as unknown as BodyInit;
+  return new Response(webStream, {
+    status: 200,
+    headers: {
+      ...baseHeaders,
+      "Content-Length": String(size),
+    },
+  });
+}
 
 async function syncUserConfigsToAgent(store: Store, hub: TunnelHub, config: AppConfig, userId: string): Promise<boolean> {
   const configs = await store.listMcpConfigs(userId);
@@ -29,96 +135,214 @@ async function syncUserConfigsToAgent(store: Store, hub: TunnelHub, config: AppC
 
 export function createDashboardRoutes(store: Store, config: AppConfig, hub: TunnelHub): Hono {
   const app = new Hono();
-  const demoVideoPath = fileURLToPath(new URL("../../assets/demo.mp4", import.meta.url));
+  const assetPath = (name: string) => fileURLToPath(new URL(`../../assets/${name}`, import.meta.url));
+  const demoWebmPath = assetPath("demo.webm");
+  const demoMp4Path = assetPath("demo.mp4");
+
+  const stylesAsset = loadStaticAsset(assetPath("styles.css"));
+  const posterAsset = loadStaticAsset(assetPath("demo-poster.webp"));
+  const ogImageAsset = loadStaticAsset(assetPath("og-image.png"));
+  const appleIconAsset = loadStaticAsset(assetPath("apple-touch-icon.png"));
+  const faviconIcoAsset = loadStaticAsset(assetPath("favicon.ico"));
+  const faviconSvgEtag = `"${sha256Hex(FAVICON_SVG).slice(0, 16)}"`;
+  const bootDateIso = new Date().toISOString().slice(0, 10);
+
+  const serveCachedAsset = (c: Context, asset: CachedAsset | null, contentType: string, cacheControl: string) => {
+    if (!asset) return c.text("Not found", 404);
+    const headers: Record<string, string> = {
+      "Content-Type": contentType,
+      "Cache-Control": cacheControl,
+      ETag: asset.etag,
+    };
+    if (c.req.header("if-none-match") === asset.etag) {
+      return new Response(null, { status: 304, headers });
+    }
+    return new Response(c.req.method === "HEAD" ? null : asset.body, {
+      status: 200,
+      headers: {
+        ...headers,
+        "Content-Length": String(asset.body.byteLength),
+      },
+    });
+  };
 
   app.get("/health", (c) => c.json({ ok: true, brand: "Slipport", storage: config.storageMode }));
 
-  app.get("/demo.mp4", (c) => {
-    if (!existsSync(demoVideoPath)) {
-      return c.text("Demo video not found", 404);
-    }
-
-    const { size } = statSync(demoVideoPath);
-    const baseHeaders: Record<string, string> = {
-      "Content-Type": "video/mp4",
-      "Accept-Ranges": "bytes",
-      "Cache-Control": "public, max-age=86400",
-    };
-
-    if (c.req.method === "HEAD") {
-      return new Response(null, {
-        status: 200,
-        headers: {
-          ...baseHeaders,
-          "Content-Length": String(size),
-        },
-      });
-    }
-
-    const range = c.req.header("range");
-    if (range) {
-      const match = /^bytes=(\d*)-(\d*)$/.exec(range.trim());
-      if (!match) {
-        return c.body(null, 416, { "Content-Range": `bytes */${size}` });
-      }
-      const start = match[1] ? Number(match[1]) : 0;
-      const maxChunk = 2 * 1024 * 1024;
-      const requestedEnd = match[2] ? Number(match[2]) : Math.min(start + maxChunk - 1, size - 1);
-      const end = Math.min(requestedEnd, size - 1);
-      if (Number.isNaN(start) || Number.isNaN(end) || start > end || start >= size) {
-        return c.body(null, 416, { "Content-Range": `bytes */${size}` });
-      }
-
-      const chunkSize = end - start + 1;
-      const buf = Buffer.allocUnsafe(chunkSize);
-      const fd = openSync(demoVideoPath, "r");
-      try {
-        readSync(fd, buf, 0, chunkSize, start);
-      } finally {
-        closeSync(fd);
-      }
-
-      return new Response(buf, {
-        status: 206,
-        headers: {
-          ...baseHeaders,
-          "Content-Range": `bytes ${start}-${end}/${size}`,
-          "Content-Length": String(chunkSize),
-        },
-      });
-    }
-
-    const buf = readFileSync(demoVideoPath);
-    return new Response(buf, {
-      status: 200,
-      headers: {
-        ...baseHeaders,
-        "Content-Length": String(size),
-      },
-    });
+  // Pre-built minified Tailwind CSS (immutable when versioned with ?v=)
+  app.get("/styles.css", (c) => {
+    const versioned = c.req.query("v") === CSS_VERSION;
+    return serveCachedAsset(
+      c,
+      stylesAsset,
+      "text/css; charset=utf-8",
+      versioned ? "public, max-age=31536000, immutable" : "public, max-age=86400"
+    );
   });
 
+  // Async-streamed demo videos (WebM primary + MP4 fallback)
+  app.get("/demo.webm", (c) => serveVideoStream(c, demoWebmPath, "video/webm"));
+  app.get("/demo.mp4", (c) => serveVideoStream(c, demoMp4Path, "video/mp4"));
+
+  // Optimized static images & icons
+  app.get("/demo-poster.webp", (c) =>
+    serveCachedAsset(c, posterAsset, "image/webp", "public, max-age=604800, stale-while-revalidate=86400")
+  );
+  app.get("/og-image.png", (c) =>
+    serveCachedAsset(c, ogImageAsset, "image/png", "public, max-age=604800, stale-while-revalidate=86400")
+  );
+  app.get("/apple-touch-icon.png", (c) =>
+    serveCachedAsset(c, appleIconAsset, "image/png", "public, max-age=2592000")
+  );
+  app.get("/favicon.ico", (c) =>
+    serveCachedAsset(c, faviconIcoAsset, "image/x-icon", "public, max-age=2592000")
+  );
   app.get("/favicon.svg", (c) => {
-    c.header("Content-Type", "image/svg+xml; charset=utf-8");
+    const headers: Record<string, string> = {
+      "Content-Type": "image/svg+xml; charset=utf-8",
+      "Cache-Control": "public, max-age=2592000",
+      ETag: faviconSvgEtag,
+    };
+    if (c.req.header("if-none-match") === faviconSvgEtag) {
+      return new Response(null, { status: 304, headers });
+    }
+    return new Response(c.req.method === "HEAD" ? null : FAVICON_SVG, { status: 200, headers });
+  });
+
+  // Web App Manifest
+  app.get("/site.webmanifest", (c) => {
+    c.header("Content-Type", "application/manifest+json; charset=utf-8");
     c.header("Cache-Control", "public, max-age=86400");
-    return c.body(FAVICON_SVG);
+    return c.body(
+      JSON.stringify(
+        {
+          name: "Slipport — Local-to-Remote MCP Server Tunnel",
+          short_name: "Slipport",
+          description:
+            "Expose local stdio MCP servers to Claude, Gemini, ChatGPT & Cursor over outbound WSS with built-in OAuth 2.1 + DCR.",
+          start_url: "/",
+          display: "standalone",
+          background_color: "#f8f7f4",
+          theme_color: "#1c1b18",
+          icons: [
+            { src: "/favicon.svg", sizes: "any", type: "image/svg+xml" },
+            { src: "/apple-touch-icon.png", sizes: "180x180", type: "image/png" },
+          ],
+        },
+        null,
+        2
+      )
+    );
+  });
+
+  // SEO: robots.txt
+  app.get("/robots.txt", (c) => {
+    c.header("Content-Type", "text/plain; charset=utf-8");
+    c.header("Cache-Control", "public, max-age=86400");
+    return c.body(
+      [
+        "User-agent: *",
+        "Allow: /",
+        "Allow: /docs",
+        "Allow: /llms.txt",
+        "Disallow: /dashboard",
+        "Disallow: /admin",
+        "Disallow: /device",
+        "Disallow: /login",
+        "Disallow: /register",
+        "Disallow: /auth/",
+        "Disallow: /oauth/",
+        "Disallow: /api/",
+        "",
+        `Sitemap: ${config.publicUrl}/sitemap.xml`,
+        "",
+      ].join("\n")
+    );
+  });
+
+  // SEO: sitemap.xml (with Google Video Sitemap metadata)
+  app.get("/sitemap.xml", (c) => {
+    const base = escapeXml(config.publicUrl);
+    const hasLocalVideo = config.demoVideoUrl === "/demo.webm" || config.demoVideoUrl === "/demo.mp4";
+    const videoXml = hasLocalVideo
+      ? `
+    <video:video>
+      <video:thumbnail_loc>${base}/demo-poster.webp</video:thumbnail_loc>
+      <video:title>Slipport — Local-to-Remote MCP Server Tunnel Demo</video:title>
+      <video:description>See how Slipport exposes local stdio MCP servers like Blender, PostgreSQL, and Filesystem to Claude, Gemini, ChatGPT, and Cursor with built-in OAuth 2.1, PKCE S256, and Dynamic Client Registration.</video:description>
+      <video:content_loc>${base}${escapeXml(config.demoVideoUrl)}</video:content_loc>
+      <video:duration>44</video:duration>
+      <video:family_friendly>yes</video:family_friendly>
+    </video:video>`
+      : "";
+
+    c.header("Content-Type", "application/xml; charset=utf-8");
+    c.header("Cache-Control", "public, max-age=3600");
+    return c.body(`<?xml version="1.0" encoding="UTF-8"?>
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"
+        xmlns:video="http://www.google.com/schemas/sitemap-video/1.1">
+  <url>
+    <loc>${base}/</loc>
+    <lastmod>${bootDateIso}</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>1.0</priority>${videoXml}
+  </url>
+  <url>
+    <loc>${base}/docs</loc>
+    <lastmod>${bootDateIso}</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.9</priority>
+  </url>
+</urlset>`);
+  });
+
+  // GEO / AI Search discovery: llms.txt
+  app.get("/llms.txt", (c) => {
+    c.header("Content-Type", "text/plain; charset=utf-8");
+    c.header("Cache-Control", "public, max-age=86400");
+    return c.body(`# Slipport
+
+> Local-to-Remote Model Context Protocol (MCP) Server Tunnel with built-in OAuth 2.1, PKCE S256, Dynamic Client Registration (DCR), and zero inbound port forwarding.
+
+Slipport lets developers expose local stdio MCP servers (such as Blender, PostgreSQL, Filesystem, or GitHub) as secure Streamable HTTP remote endpoints for Claude Web & Mobile, Google Gemini, ChatGPT, Cursor, and n8n.
+
+## Key Links
+- [Home & Overview](${config.publicUrl}/): Architecture, ngrok/cloudflared comparison, security model, and FAQ.
+- [Documentation](${config.publicUrl}/docs): 60-second quickstart, CLI reference, OAuth 2.1 + Bearer token guides, quotas, and troubleshooting.
+
+## Quickstart CLI
+- \`npx slipport login\` — Authenticate local machine via browser Device Flow.
+- \`npx slipport up\` — Connect outbound TLS WebSocket (port 443) and sync MCP servers from the web console.
+- \`npx slipport up <slug> -- <cmd> [args...]\` — Expose a single local stdio command immediately.
+- \`npx slipport up --local-only\` — Run only servers defined in local \`slipport.json\`.
+
+## Security & Protocol Standards
+- Outbound-only TLS WebSocket (port 443); zero router port forwarding.
+- Full OAuth 2.1 with mandatory PKCE S256, RFC 9728 Protected Resource Metadata, RFC 8414 Authorization Server Metadata, and RFC 7591 Dynamic Client Registration.
+- Scoped Static Bearer Tokens for Cursor, n8n, and custom scripts.
+- Free Beta: up to ${config.maxTunnelsPerUser} local MCP servers per user, ${config.rateLimitRpm} requests/min.
+`);
   });
 
   app.get("/", async (c) => {
     const user = await getCurrentUser(store, getCookie(c, SESSION_COOKIE));
+    c.header("Vary", "Cookie");
+    c.header("Cache-Control", user ? "private, no-store" : "public, max-age=300, stale-while-revalidate=600");
     return c.html(renderLandingPage({ publicUrl: config.publicUrl, isLoggedIn: Boolean(user), demoVideoUrl: config.demoVideoUrl }));
   });
 
-  app.get("/home", (c) => c.redirect("/"));
+  app.get("/home", (c) => c.redirect("/", 301));
 
   app.get("/docs", async (c) => {
     const user = await getCurrentUser(store, getCookie(c, SESSION_COOKIE));
+    c.header("Vary", "Cookie");
+    c.header("Cache-Control", user ? "private, no-store" : "public, max-age=300, stale-while-revalidate=600");
     return c.html(renderDocsPage({ publicUrl: config.publicUrl, isLoggedIn: Boolean(user) }));
   });
 
   app.get("/dashboard", async (c) => {
     const user = await getCurrentUser(store, getCookie(c, SESSION_COOKIE));
     if (!user) return c.redirect("/login?next=/dashboard");
+    c.header("Cache-Control", "private, no-store");
     return c.html(
       renderDashboardPage({
         userName: user.name,

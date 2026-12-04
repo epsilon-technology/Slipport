@@ -15,14 +15,14 @@
   ],
   "repository": {
     "type": "git",
-    "url": "https://github.com/epsilon-technology/mcp-tunnel.git",
+    "url": "git+https://github.com/epsilon-technology/mcp-tunnel.git",
     "directory": "apps/cli"
   },
   "engines": {
     "node": ">=18"
   },
   "bin": {
-    "slipport": "./dist/index.js"
+    "slipport": "dist/index.js"
   },
   "files": [
     "dist",
