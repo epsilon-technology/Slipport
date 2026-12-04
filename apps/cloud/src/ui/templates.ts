@@ -668,7 +668,7 @@ export function renderDashboardPage(opts: {
             </div>
           </div>
           <div class="flex items-center gap-3">
-            <button onclick="copyText('npx slipport login --url ${escapeHtml(opts.publicUrl)} && npx slipport up', 'Copied CLI command')" class="btn-secondary text-xs font-medium px-4 py-2.5 rounded-xl">Copy CLI Command</button>
+            <button onclick="copyText('npx slipport login && npx slipport up', 'Copied CLI command')" class="btn-secondary text-xs font-medium px-4 py-2.5 rounded-xl">Copy CLI Command</button>
             <button onclick="loadAll()" class="text-xs font-medium text-[#2563eb] hover:underline px-2 py-2">Refresh</button>
           </div>
         </div>
@@ -769,10 +769,10 @@ export function renderDashboardPage(opts: {
           <div class="grid gap-6">
             <div class="card p-7 sm:p-8 space-y-4">
               <div class="text-xs font-semibold uppercase tracking-wider text-[#2563eb]">Step 1 · Authenticate your laptop</div>
-              <p class="text-sm text-[#62605b]">Run this command in your terminal (or from your cloned repo via <code class="bg-[#f4f2ee] px-1.5 py-0.5 rounded">node apps/cli/dist/index.js</code> before npm publish):</p>
+              <p class="text-sm text-[#62605b]">Run this command in your terminal (add <code class="bg-[#f4f2ee] px-1.5 py-0.5 rounded">--url &lt;your-gateway&gt;</code> only if using a self-hosted instance):</p>
               <div class="bg-[#181816] text-[#e7e5e0] rounded-xl p-5 font-mono text-xs sm:text-sm flex items-center justify-between gap-4">
-                <span class="overflow-x-auto">npx slipport login --url ${escapeHtml(opts.publicUrl)}</span>
-                <button onclick="copyText('npx slipport login --url ${escapeHtml(opts.publicUrl)}', 'Copied login command')" class="bg-[#2c2b28] hover:bg-[#3d3c38] text-white text-xs px-3 py-1.5 rounded-lg shrink-0">Copy</button>
+                <span class="overflow-x-auto">npx slipport login</span>
+                <button onclick="copyText('npx slipport login', 'Copied login command')" class="bg-[#2c2b28] hover:bg-[#3d3c38] text-white text-xs px-3 py-1.5 rounded-lg shrink-0">Copy</button>
               </div>
             </div>
 
@@ -1516,7 +1516,7 @@ export function renderDocsPage(opts: {
                 <div class="space-y-2">
                   <div class="text-xs font-semibold uppercase tracking-wider text-[#2563eb]">1. Authenticate your machine</div>
                   <p class="text-sm text-[#62605b]">Run the Device Flow login once. Your agent key is saved to <code class="text-xs bg-[#f4f2ee] px-1.5 py-0.5 rounded">~/.slipport/credentials.json</code>.</p>
-                  ${codeBlock(`npx slipport login --url ${opts.publicUrl}`, "doc-login")}
+                  ${codeBlock("npx slipport login", "doc-login")}
                 </div>
 
                 <div class="space-y-2">
