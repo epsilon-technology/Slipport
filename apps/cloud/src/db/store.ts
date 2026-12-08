@@ -286,7 +286,10 @@ export class PostgresStore implements Store {
   private pool: pg.Pool;
   private encryptionSecret: string;
 
-  constructor(databaseUrl: string, encryptionSecret = "dev-insecure-session-secret-change-me") {
+  constructor(databaseUrl: string, encryptionSecret: string) {
+    if (!encryptionSecret || encryptionSecret === "dev-insecure-session-secret-change-me") {
+      throw new Error("PostgresStore requires a non-default encryptionSecret.");
+    }
     this.pool = new Pool({ connectionString: databaseUrl });
     this.encryptionSecret = encryptionSecret;
   }

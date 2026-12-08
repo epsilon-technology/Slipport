@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { createHash, randomBytes } from "node:crypto";
 import { resolve } from "node:path";
 import { startCloudServer } from "../apps/cloud/dist/index.js";
+import { loadConfig } from "../apps/cloud/dist/config.js";
 import { encryptEnvMap, decryptEnvMap } from "../apps/cloud/dist/core/crypto.js";
 import { renderDashboardPage, renderAdminPage, renderLandingPage } from "../apps/cloud/dist/ui/templates.js";
 import vm from "node:vm";
@@ -16,6 +17,7 @@ async function run() {
     publicUrl: BASE_URL,
     storageMode: "memory",
     databaseUrl: "",
+    sessionSecret: "e2e-test-session-secret-0123456789",
     githubClientId: "gh_test_id",
     githubClientSecret: "gh_test_secret",
     googleClientId: "gg_test_id",
@@ -369,6 +371,50 @@ async function run() {
       assert.equal(rangeRes.headers.get("content-length"), "1024");
       const chunk = new Uint8Array(await rangeRes.arrayBuffer());
       assert.equal(chunk.byteLength, 1024);
+    }
+
+    console.log("16. Verify SESSION_SECRET / ENV_ENCRYPTION_KEY startup validation in production & postgres modes...");
+    const prevEnv = {
+      NODE_ENV: process.env.NODE_ENV,
+      STORAGE_MODE: process.env.STORAGE_MODE,
+      DATABASE_URL: process.env.DATABASE_URL,
+      SESSION_SECRET: process.env.SESSION_SECRET,
+      ENV_ENCRYPTION_KEY: process.env.ENV_ENCRYPTION_KEY,
+    };
+    const restoreEnv = () => {
+      for (const [k, v] of Object.entries(prevEnv)) {
+        if (v === undefined) delete process.env[k];
+        else process.env[k] = v;
+      }
+    };
+    try {
+      delete process.env.ENV_ENCRYPTION_KEY;
+      delete process.env.DATABASE_URL;
+
+      process.env.NODE_ENV = "production";
+      process.env.STORAGE_MODE = "memory";
+      delete process.env.SESSION_SECRET;
+      assert.throws(() => loadConfig(), /SESSION_SECRET/);
+
+      process.env.SESSION_SECRET = "dev-insecure-session-secret-change-me";
+      assert.throws(() => loadConfig(), /SESSION_SECRET/);
+
+      process.env.NODE_ENV = "development";
+      process.env.STORAGE_MODE = "postgres";
+      process.env.SESSION_SECRET = "change-me-to-a-long-random-hex-string";
+      assert.throws(() => loadConfig(), /SESSION_SECRET/);
+
+      process.env.SESSION_SECRET = "a-strong-random-production-secret-1234567890";
+      process.env.ENV_ENCRYPTION_KEY = "change-me-in-production";
+      assert.throws(() => loadConfig(), /ENV_ENCRYPTION_KEY/);
+
+      delete process.env.ENV_ENCRYPTION_KEY;
+      process.env.NODE_ENV = "production";
+      const validCfg = loadConfig();
+      assert.equal(validCfg.sessionSecret, "a-strong-random-production-secret-1234567890");
+      assert.equal(validCfg.envEncryptionKey, "a-strong-random-production-secret-1234567890");
+    } finally {
+      restoreEnv();
     }
 
     console.log("\n✅ ALL SLIPPORT E2E TESTS PASSED!");

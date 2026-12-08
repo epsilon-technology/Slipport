@@ -1,6 +1,13 @@
 {
   "name": "@mcp-relay/cloud",
   "version": "0.1.0",
+  "description": "Slipport Cloud Gateway, OAuth 2.1 Authorization Server, and Web Console.",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/epsilon-technology/mcp-tunnel.git",
+    "directory": "apps/cloud"
+  },
   "type": "module",
   "scripts": {
     "build:css": "tailwindcss -c tailwind.config.cjs -i src/ui/input.css -o assets/styles.css --minify",

@@ -14,7 +14,7 @@ import { createMcpRoutes } from "./routes/mcp.js";
 import { attachAgentWebSocketServer } from "./routes/ws-agent.js";
 
 export async function startCloudServer(overrideConfig?: Partial<AppConfig>) {
-  const config: AppConfig = { ...loadConfig(), ...overrideConfig };
+  const config: AppConfig = loadConfig(overrideConfig);
   const store: Store =
     config.storageMode === "postgres" && config.databaseUrl
       ? new PostgresStore(config.databaseUrl, config.envEncryptionKey)

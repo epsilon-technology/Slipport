@@ -1,6 +1,13 @@
 {
   "name": "@mcp-relay/protocol",
   "version": "0.1.0",
+  "description": "Shared WebSocket tunnel protocol schemas for Slipport CLI and Cloud Gateway.",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/epsilon-technology/mcp-tunnel.git",
+    "directory": "packages/protocol"
+  },
   "type": "module",
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",

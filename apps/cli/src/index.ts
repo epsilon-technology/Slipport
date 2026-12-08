@@ -1,8 +1,17 @@
 #!/usr/bin/env node
+import { createRequire } from "node:module";
 import { hostname } from "node:os";
 import { loadCredentials, saveCredentials, tryLoadLocalConfig, writeSampleConfig } from "./config.js";
 import { StdioBridge } from "./stdio-bridge.js";
 import { TunnelClient } from "./tunnel-client.js";
+
+const require = createRequire(import.meta.url);
+let CLI_VERSION = "0.1.2";
+try {
+  CLI_VERSION = (require("../package.json") as { version?: string }).version || CLI_VERSION;
+} catch {
+  // ignore
+}
 
 const DEFAULT_CLOUD_URL = "https://slipport.salmanfikri.my.id";
 
@@ -137,7 +146,7 @@ async function main(): Promise<void> {
   if (cmd === "init") return cmdInit(rest);
   if (cmd === "up") return cmdUp(rest);
 
-  console.log(`Slipport CLI (v0.1.0) — Connect local MCP servers to Claude & Gemini
+  console.log(`Slipport CLI (v${CLI_VERSION}) — Connect local MCP servers to Claude & Gemini
 
 Usage:
   npx slipport login [--url https://slipport.salmanfikri.my.id]
