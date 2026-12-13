@@ -14,16 +14,16 @@ Expose local `stdio` Model Context Protocol (MCP) servers—such as Blender, Fil
 ## Demo
 
 <p align="center">
-  <a href="https://slipport.salmanfikri.my.id/#demo">
+  <a href="https://slipport.epsitech.site/#demo">
     <img src="apps/cloud/assets/demo-poster.webp" alt="Slipport — Local-to-Remote MCP Server Tunnel Demo" width="100%" />
   </a>
 </p>
 
 <p align="center">
-  <a href="https://slipport.salmanfikri.my.id/#demo">Interactive Web Demo</a> ·
+  <a href="https://slipport.epsitech.site/#demo">Interactive Web Demo</a> ·
   <a href="apps/cloud/assets/demo.mp4">Demo Video (MP4)</a> ·
   <a href="apps/cloud/assets/demo.webm">Demo Video (WebM)</a> ·
-  <a href="https://slipport.salmanfikri.my.id/docs">Full Docs</a>
+  <a href="https://slipport.epsitech.site/docs">Full Docs</a>
 </p>
 
 ---
@@ -60,7 +60,7 @@ Slipport reverses the connection direction: your local machine initiates an **ou
 
 Choose between the **Managed Cloud** (fastest) or **Self-Host** on your own infrastructure.
 
-### Option 1: Managed Cloud (`slipport.salmanfikri.my.id`)
+### Option 1: Managed Cloud (`slipport.epsitech.site`)
 
 > Requires **Node.js 18+** locally for the CLI (`22+` recommended).
 
@@ -76,9 +76,9 @@ Choose between the **Managed Cloud** (fastest) or **Self-Host** on your own infr
    ```
 
 3. **Add your MCP server & connect your AI client:**
-   - Open the [Slipport Console](https://slipport.salmanfikri.my.id/dashboard) → **Servers → + Add MCP Server**.
+   - Open the [Slipport Console](https://slipport.epsitech.site/dashboard) → **Servers → + Add MCP Server**.
    - Changes sync live to your running CLI over WebSocket—no manual JSON restarts needed.
-   - Paste the generated `https://slipport.salmanfikri.my.id/<slug>/mcp` URL into **Claude**, **Gemini**, or **ChatGPT**, or configure a **Static Bearer Token** for **Cursor / n8n**.
+   - Paste the generated `https://slipport.epsitech.site/<slug>/mcp` URL into **Claude**, **Gemini**, or **ChatGPT**, or configure a **Static Bearer Token** for **Cursor / n8n**.
 
 ---
 

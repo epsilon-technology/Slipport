@@ -4,7 +4,7 @@
   "private": true,
   "description": "Local-to-Remote MCP Gateway with built-in OAuth 2.1, DCR, and persistent WebSocket multiplexing.",
   "license": "MIT",
-  "homepage": "https://slipport.salmanfikri.my.id",
+  "homepage": "https://slipport.epsitech.site",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/epsilon-technology/mcp-tunnel.git"

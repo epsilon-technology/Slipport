@@ -13,7 +13,7 @@ try {
   // ignore
 }
 
-const DEFAULT_CLOUD_URL = "https://slipport.salmanfikri.my.id";
+const DEFAULT_CLOUD_URL = "https://slipport.epsitech.site";
 
 function getFlag(args: string[], flag: string): string | undefined {
   const idx = args.indexOf(flag);
@@ -149,7 +149,7 @@ async function main(): Promise<void> {
   console.log(`Slipport CLI (v${CLI_VERSION}) — Connect local MCP servers to Claude & Gemini
 
 Usage:
-  npx slipport login [--url https://slipport.salmanfikri.my.id]
+  npx slipport login [--url https://slipport.epsitech.site]
   npx slipport up    [--local-only] [--config slipport.json]
   npx slipport up    <slug> -- <command> [args...]
   npx slipport init  [--config slipport.json]

@@ -9,7 +9,7 @@ npx slipport login
 npx slipport up
 ```
 
-Then open your [Slipport Admin Console](https://slipport.salmanfikri.my.id/dashboard), click **+ Add MCP Server**, and paste the generated `https://.../slug/mcp` URL into Claude or Gemini.
+Then open your [Slipport Admin Console](https://slipport.epsitech.site/dashboard), click **+ Add MCP Server**, and paste the generated `https://.../slug/mcp` URL into Claude or Gemini.
 
 ## Commands
 
