@@ -349,6 +349,7 @@ Slipport lets developers expose local stdio MCP servers (such as Blender, Postgr
         userEmail: user.email,
         publicUrl: config.publicUrl,
         isAdmin: isAdminEmail(user.email, config),
+        maxTunnelsPerUser: config.maxTunnelsPerUser,
       })
     );
   });
@@ -466,6 +467,7 @@ Slipport lets developers expose local stdio MCP servers (such as Blender, Postgr
     const user = await requireUser(c);
     if (!user) return c.json({ error: "unauthorized" }, 401);
 
+    const serverId = c.req.param("id");
     const body = await c.req.json().catch(() => ({}));
     const patch: Record<string, any> = {};
     if (body.slug !== undefined) {
@@ -474,22 +476,45 @@ Slipport lets developers expose local stdio MCP servers (such as Blender, Postgr
       patch.slug = slug;
     }
     if (body.displayName !== undefined) patch.displayName = String(body.displayName).trim().slice(0, 120);
-    if (body.command !== undefined) patch.command = String(body.command).trim();
+    if (body.command !== undefined) {
+      const cmd = String(body.command).trim();
+      if (!cmd) return c.json({ error: "Command is required (e.g. uvx or npx)." }, 400);
+      patch.command = cmd;
+    }
     if (Array.isArray(body.args)) patch.args = body.args.map((a: unknown) => String(a));
-    if (body.env && typeof body.env === "object") {
-      const env: Record<string, string> = {};
-      for (const [k, v] of Object.entries(body.env)) {
-        if (k.trim()) env[k.trim()] = String(v ?? "");
+
+    const hasKeepEnvKeys = Array.isArray(body.keepEnvKeys);
+    const hasNewEnv = Boolean(body.env && typeof body.env === "object");
+    if (hasKeepEnvKeys || hasNewEnv) {
+      const mergedEnv: Record<string, string> = {};
+      if (hasKeepEnvKeys) {
+        const keepSet = new Set(body.keepEnvKeys.map((k: unknown) => String(k).trim()).filter(Boolean));
+        const existingConfigs = await store.listMcpConfigs(user.id);
+        const existing = existingConfigs.find((cfg) => cfg.id === serverId);
+        if (existing) {
+          for (const [k, v] of Object.entries(existing.env)) {
+            if (keepSet.has(k)) mergedEnv[k] = v;
+          }
+        }
       }
-      patch.env = env;
+      if (hasNewEnv) {
+        for (const [k, v] of Object.entries(body.env)) {
+          if (k.trim()) mergedEnv[k.trim()] = String(v ?? "");
+        }
+      }
+      patch.env = mergedEnv;
     }
     if (typeof body.enabled === "boolean") patch.enabled = body.enabled;
 
-    const updated = await store.updateMcpConfig(user.id, c.req.param("id"), patch);
-    if (!updated) return c.json({ error: "not_found" }, 404);
+    try {
+      const updated = await store.updateMcpConfig(user.id, serverId, patch);
+      if (!updated) return c.json({ error: "not_found" }, 404);
 
-    const synced = await syncUserConfigsToAgent(store, hub, config, user.id);
-    return c.json({ server: updated, synced });
+      const synced = await syncUserConfigsToAgent(store, hub, config, user.id);
+      return c.json({ server: updated, synced });
+    } catch (err: any) {
+      return c.json({ error: err?.message || "Failed to update server (slug may already exist)" }, 409);
+    }
   });
 
   app.delete("/api/servers/:id", async (c) => {
