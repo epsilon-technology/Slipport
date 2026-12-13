@@ -647,12 +647,24 @@ export function renderLandingPage(opts: {
 
     <script>
       function copyLandingCmd() {
-        navigator.clipboard.writeText('npx slipport up').then(() => {
+        const text = 'npx slipport up';
+        const onCopied = () => {
           const btn = document.getElementById('copy-hero-btn');
           if (!btn) return;
           btn.textContent = 'Copied ✓';
           setTimeout(() => btn.textContent = 'Copy', 1800);
-        });
+        };
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(text).then(onCopied).catch(() => {
+            const ta = document.createElement('textarea');
+            ta.value = text;
+            ta.style.position = 'fixed';
+            ta.style.opacity = '0';
+            document.body.appendChild(ta);
+            ta.select();
+            try { document.execCommand('copy'); onCopied(); } finally { document.body.removeChild(ta); }
+          });
+        }
       }
 
       let demoIndex = 0;
@@ -768,16 +780,19 @@ export function renderAuthPage(opts: {
         <form method="POST" action="${isLogin ? "/auth/login" : "/auth/register"}" class="space-y-5">
           <input type="hidden" name="next" value="${nextVal}" />
           ${!isLogin ? `<div>
-            <label class="block text-xs font-medium text-[#474540] mb-2">Full name</label>
-            <input name="name" required placeholder="Alex Rivera" class="w-full bg-[#f8f7f4] border border-[#dcdad4] rounded-xl px-4 py-3 text-sm focus:outline-none focus:bg-white focus:border-[#2563eb]" />
+            <label for="auth-name" class="block text-xs font-medium text-[#474540] mb-2">Full name</label>
+            <input id="auth-name" name="name" autocomplete="name" required placeholder="Alex Rivera" class="w-full bg-[#f8f7f4] border border-[#dcdad4] rounded-xl px-4 py-3 text-sm focus:outline-none focus:bg-white focus:border-[#2563eb]" />
           </div>` : ""}
           <div>
-            <label class="block text-xs font-medium text-[#474540] mb-2">Email address</label>
-            <input type="email" name="email" required placeholder="you@example.com" class="w-full bg-[#f8f7f4] border border-[#dcdad4] rounded-xl px-4 py-3 text-sm focus:outline-none focus:bg-white focus:border-[#2563eb]" />
+            <label for="auth-email" class="block text-xs font-medium text-[#474540] mb-2">Email address</label>
+            <input id="auth-email" type="email" name="email" autocomplete="email" required placeholder="you@example.com" class="w-full bg-[#f8f7f4] border border-[#dcdad4] rounded-xl px-4 py-3 text-sm focus:outline-none focus:bg-white focus:border-[#2563eb]" />
           </div>
           <div>
-            <label class="block text-xs font-medium text-[#474540] mb-2">Password</label>
-            <input type="password" name="password" required minlength="6" placeholder="At least 6 characters" class="w-full bg-[#f8f7f4] border border-[#dcdad4] rounded-xl px-4 py-3 text-sm focus:outline-none focus:bg-white focus:border-[#2563eb]" />
+            <label for="auth-password" class="block text-xs font-medium text-[#474540] mb-2">Password</label>
+            <div class="relative">
+              <input id="auth-password" type="password" name="password" autocomplete="${isLogin ? "current-password" : "new-password"}" required minlength="6" placeholder="At least 6 characters" class="w-full bg-[#f8f7f4] border border-[#dcdad4] rounded-xl pl-4 pr-16 py-3 text-sm focus:outline-none focus:bg-white focus:border-[#2563eb]" />
+              <button type="button" onclick="toggleAuthPassword(this)" aria-label="Show password" class="absolute right-2.5 top-1/2 -translate-y-1/2 text-xs font-medium text-[#62605b] hover:text-[#1c1b18] px-2 py-1 rounded-lg">Show</button>
+            </div>
           </div>
           <button type="submit" class="w-full btn-primary font-medium rounded-xl py-3.5 text-sm mt-2">
             ${isLogin ? "Sign In" : "Create Free Account"}
@@ -789,7 +804,17 @@ export function renderAuthPage(opts: {
             : `Already have an account? <a href="/login?next=${encodeURIComponent(opts.next || "/dashboard")}" class="text-[#2563eb] font-medium hover:underline">Sign in</a>`}
         </p>
       </div>
-    </div>`
+    </div>
+    <script>
+      function toggleAuthPassword(btn) {
+        const inp = document.getElementById('auth-password');
+        if (!inp) return;
+        const nextType = inp.type === 'password' ? 'text' : 'password';
+        inp.type = nextType;
+        btn.textContent = nextType === 'text' ? 'Hide' : 'Show';
+        btn.setAttribute('aria-label', nextType === 'text' ? 'Hide password' : 'Show password');
+      }
+    </script>`
   );
 }
 
@@ -865,7 +890,10 @@ export function renderDeviceApprovePage(opts: { userEmail: string; userCode?: st
         ${opts.message ? `<div class="mt-6 text-sm text-[#166534] bg-[#f0fdf4] border border-[#bbf7d0] rounded-xl px-4 py-3">${escapeHtml(opts.message)}</div>` : ""}
         ${opts.error ? `<div class="mt-6 text-sm text-[#b91c1c] bg-[#fef2f2] border border-[#fecaca] rounded-xl px-4 py-3">${escapeHtml(opts.error)}</div>` : ""}
         <form method="POST" action="/device" class="mt-7 space-y-5">
-          <input name="user_code" value="${escapeHtml(opts.userCode || "")}" required placeholder="ABCD-1234" class="w-full text-center tracking-widest uppercase font-mono text-xl bg-[#f8f7f4] border border-[#dcdad4] rounded-xl px-4 py-4 focus:outline-none focus:bg-white focus:border-[#2563eb]" />
+          <div>
+            <label for="device-user-code" class="sr-only">Device verification code</label>
+            <input id="device-user-code" name="user_code" value="${escapeHtml(opts.userCode || "")}" required autocomplete="one-time-code" oninput="this.value = this.value.toUpperCase()" placeholder="ABCD-1234" class="w-full text-center tracking-widest uppercase font-mono text-xl bg-[#f8f7f4] border border-[#dcdad4] rounded-xl px-4 py-4 focus:outline-none focus:bg-white focus:border-[#2563eb]" />
+          </div>
           <button type="submit" class="w-full btn-primary font-medium rounded-xl py-3.5 text-sm">
             Approve CLI Device
           </button>
@@ -881,7 +909,9 @@ export function renderDashboardPage(opts: {
   userEmail: string;
   publicUrl: string;
   isAdmin?: boolean;
+  maxTunnelsPerUser?: number;
 }): string {
+  const maxTunnels = opts.maxTunnelsPerUser ?? 5;
   return layout(
     {
       title: "Dashboard",
@@ -889,38 +919,38 @@ export function renderDashboardPage(opts: {
       robots: "noindex, nofollow",
     },
     `<div class="min-h-screen flex flex-col">
-      <!-- Tailscale-style Top Header -->
+      <!-- Top Header -->
       <header class="bg-white border-b border-[#e6e4df]">
         <div class="max-w-5xl mx-auto px-6 sm:px-10">
-          <div class="h-18 py-4 flex items-center justify-between gap-4">
-            <div class="flex items-center gap-4">
+          <div class="py-4 flex items-center justify-between gap-4">
+            <div class="flex items-center gap-3 sm:gap-4">
               <a href="/dashboard" class="flex items-center gap-3">
                 ${BRAND_MARK}
                 <span class="text-base font-semibold tracking-tight">Slipport</span>
               </a>
-              <span class="hidden sm:inline-block text-xs text-[#8a8780] bg-[#f4f2ee] px-2.5 py-1 rounded-full">Free Beta</span>
+              <span class="hidden sm:inline-block text-xs text-[#62605b] bg-[#f4f2ee] px-2.5 py-1 rounded-full">Free Beta</span>
             </div>
-            <div class="flex items-center gap-4 text-sm">
-              ${opts.isAdmin ? `<a href="/admin" class="text-xs font-medium text-[#141413] bg-[#eff4ff] border border-[#dbeafe] text-[#1d4ed8] px-3 py-1.5 rounded-lg hover:bg-[#dbeafe] transition">Admin</a>` : ""}
-              <a href="/docs" class="hidden sm:inline text-xs text-[#62605b] hover:text-[#1c1b18]">Docs</a>
-              <a href="/" class="hidden sm:inline text-xs text-[#62605b] hover:text-[#1c1b18]">Home</a>
+            <div class="flex items-center gap-3 sm:gap-4 text-sm">
+              ${opts.isAdmin ? `<a href="/admin" class="text-xs font-medium bg-[#eff4ff] border border-[#dbeafe] text-[#1d4ed8] px-3 py-1.5 rounded-lg hover:bg-[#dbeafe] transition">Admin</a>` : ""}
+              <a href="/docs" class="hidden sm:inline text-xs text-[#62605b] hover:text-[#1c1b18] transition">Docs</a>
+              <a href="/" class="hidden sm:inline text-xs text-[#62605b] hover:text-[#1c1b18] transition">Home</a>
               <a href="/device" class="text-xs font-medium text-[#474540] bg-[#f4f2ee] hover:bg-[#e9e6e0] px-3.5 py-2 rounded-lg transition">Approve CLI</a>
               <div class="hidden md:flex flex-col text-right">
                 <span class="text-xs font-medium text-[#1c1b18]">${escapeHtml(opts.userName)}</span>
                 <span class="text-[11px] text-[#78756e]">${escapeHtml(opts.userEmail)}</span>
               </div>
               <form method="POST" action="/auth/logout">
-                <button class="text-xs text-[#62605b] hover:text-[#1c1b18] px-2 py-1.5">Sign out</button>
+                <button class="text-xs text-[#62605b] hover:text-[#1c1b18] px-2 py-1.5 transition">Sign out</button>
               </form>
             </div>
           </div>
 
           <!-- Horizontal Admin Tabs -->
-          <nav class="flex items-center gap-8 -mb-px text-sm overflow-x-auto">
-            <button data-tab="servers" onclick="switchTab('servers')" class="tab-btn py-3.5 border-b-2 border-[#1c1b18] font-medium text-[#1c1b18] whitespace-nowrap">Servers</button>
-            <button data-tab="tokens" onclick="switchTab('tokens')" class="tab-btn py-3.5 border-b-2 border-transparent text-[#62605b] hover:text-[#1c1b18] whitespace-nowrap">Access Tokens</button>
-            <button data-tab="oauth" onclick="switchTab('oauth')" class="tab-btn py-3.5 border-b-2 border-transparent text-[#62605b] hover:text-[#1c1b18] whitespace-nowrap">OAuth Clients</button>
-            <button data-tab="setup" onclick="switchTab('setup')" class="tab-btn py-3.5 border-b-2 border-transparent text-[#62605b] hover:text-[#1c1b18] whitespace-nowrap">Setup Guide</button>
+          <nav aria-label="Dashboard sections" class="flex items-center gap-8 -mb-px text-sm overflow-x-auto">
+            <button data-tab="servers" onclick="switchTab('servers')" class="tab-btn py-3.5 border-b-2 border-[#1c1b18] font-medium text-[#1c1b18] whitespace-nowrap transition">Servers</button>
+            <button data-tab="tokens" onclick="switchTab('tokens')" class="tab-btn py-3.5 border-b-2 border-transparent text-[#62605b] hover:text-[#1c1b18] whitespace-nowrap transition">Access Tokens</button>
+            <button data-tab="oauth" onclick="switchTab('oauth')" class="tab-btn py-3.5 border-b-2 border-transparent text-[#62605b] hover:text-[#1c1b18] whitespace-nowrap transition">OAuth Clients</button>
+            <button data-tab="setup" onclick="switchTab('setup')" class="tab-btn py-3.5 border-b-2 border-transparent text-[#62605b] hover:text-[#1c1b18] whitespace-nowrap transition">Setup Guide</button>
           </nav>
         </div>
       </header>
@@ -928,28 +958,31 @@ export function renderDashboardPage(opts: {
       <!-- Main Spacious Canvas -->
       <main class="flex-1 max-w-5xl w-full mx-auto px-6 sm:px-10 py-10 sm:py-12 space-y-8">
         <!-- Live Agent Connection Banner -->
-        <div id="agent-banner" class="card p-6 sm:p-7 flex flex-col sm:flex-row sm:items-center justify-between gap-5">
+        <div id="agent-banner" class="card p-5 sm:p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div class="flex items-start sm:items-center gap-4">
-            <span id="agent-dot" class="mt-1 sm:mt-0 w-3 h-3 rounded-full bg-[#d6d3cd] shrink-0"></span>
+            <span id="agent-dot" class="mt-1 sm:mt-0 w-3 h-3 rounded-full bg-[#d6d3cd] shrink-0 transition"></span>
             <div>
               <div id="agent-title" class="text-sm font-semibold text-[#1c1b18]">Checking local agent status...</div>
               <div id="agent-subtitle" class="text-xs text-[#62605b] mt-1">Run <code class="bg-[#f4f2ee] px-1.5 py-0.5 rounded">npx slipport up</code> on your computer to sync and expose servers.</div>
             </div>
           </div>
-          <div class="flex items-center gap-3">
-            <button onclick="copyText('npx slipport login && npx slipport up', 'Copied CLI command')" class="btn-secondary text-xs font-medium px-4 py-2.5 rounded-xl">Copy CLI Command</button>
-            <button onclick="loadAll()" class="text-xs font-medium text-[#2563eb] hover:underline px-2 py-2">Refresh</button>
+          <div class="flex items-center gap-2.5 shrink-0">
+            <button type="button" onclick="copyText('npx slipport login && npx slipport up', 'Copied CLI command', this)" class="btn-secondary text-xs font-medium px-3.5 py-2 rounded-xl">Copy CLI Command</button>
+            <button type="button" id="refresh-btn" onclick="manualRefresh()" class="text-xs font-medium text-[#2563eb] hover:bg-[#eff4ff] px-3 py-2 rounded-xl transition">Refresh</button>
           </div>
         </div>
 
-        <!-- TAB 1: SERVERS (Tailscale Machines Console style) -->
+        <!-- TAB 1: SERVERS -->
         <section id="tab-servers" class="tab-panel space-y-6">
           <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
             <div>
-              <h1 class="text-2xl font-semibold tracking-tight">MCP Servers</h1>
+              <div class="flex items-center gap-3">
+                <h1 class="text-2xl font-semibold tracking-tight">MCP Servers</h1>
+                <span id="server-quota-pill" class="text-xs font-mono text-[#62605b] bg-[#f4f2ee] border border-[#e6e4df] px-2.5 py-0.5 rounded-full">0 / ${maxTunnels}</span>
+              </div>
               <p class="text-sm text-[#62605b] mt-1.5">Add and manage local stdio MCP servers here. Changes automatically sync to your connected laptop.</p>
             </div>
-            <button onclick="openServerModal()" class="btn-primary text-sm font-medium px-5 py-3 rounded-xl shrink-0">
+            <button type="button" id="add-server-btn" onclick="openServerModal()" class="btn-primary text-sm font-medium px-5 py-3 rounded-xl shrink-0">
               + Add MCP Server
             </button>
           </div>
@@ -968,16 +1001,19 @@ export function renderDashboardPage(opts: {
               <h1 class="text-2xl font-semibold tracking-tight">Static Bearer Tokens</h1>
               <p class="text-sm text-[#62605b] mt-1.5">Optional tokens for Cursor, n8n, or scripts. Claude &amp; Gemini use OAuth 2.1 automatically without manual tokens.</p>
             </div>
-            <button onclick="openTokenModal()" class="btn-primary text-sm font-medium px-5 py-3 rounded-xl shrink-0">
+            <button type="button" onclick="openTokenModal()" class="btn-primary text-sm font-medium px-5 py-3 rounded-xl shrink-0">
               + Generate Token
             </button>
           </div>
 
-          <div id="new-token-box" class="hidden card p-6 border-[#bbf7d0] bg-[#f0fdf4] space-y-2">
-            <div class="text-xs font-semibold text-[#166534] uppercase tracking-wider">Copy token now — shown only once</div>
-            <div class="flex items-center justify-between gap-4">
-              <code id="new-token-val" class="text-sm font-mono text-[#14532d] break-all"></code>
-              <button onclick="copyText(document.getElementById('new-token-val').textContent, 'Copied Bearer token')" class="btn-secondary text-xs font-medium px-3.5 py-2 rounded-lg shrink-0">Copy</button>
+          <div id="new-token-box" class="hidden card p-6 border-[#bbf7d0] bg-[#f0fdf4] space-y-2.5">
+            <div class="flex items-center justify-between gap-3">
+              <div class="text-xs font-semibold text-[#166534] uppercase tracking-wider">Copy token now — shown only once</div>
+              <button type="button" onclick="document.getElementById('new-token-box').classList.add('hidden')" class="text-xs text-[#166534] hover:underline">Dismiss</button>
+            </div>
+            <div class="flex items-center justify-between gap-4 bg-white/70 border border-[#bbf7d0] rounded-xl px-4 py-3">
+              <code id="new-token-val" class="text-xs sm:text-sm font-mono text-[#14532d] break-all"></code>
+              <button type="button" onclick="copyText(document.getElementById('new-token-val').textContent, 'Copied Bearer token', this)" class="btn-secondary text-xs font-medium px-3.5 py-2 rounded-lg shrink-0">Copy</button>
             </div>
           </div>
 
@@ -995,7 +1031,7 @@ export function renderDashboardPage(opts: {
               <h1 class="text-2xl font-semibold tracking-tight">OAuth 2.1 Clients</h1>
               <p class="text-sm text-[#62605b] mt-1.5">Dynamic Client Registration works automatically for Claude &amp; Gemini. Generate static credentials here only if needed in Advanced Settings.</p>
             </div>
-            <button onclick="openOAuthModal()" class="btn-primary text-sm font-medium px-5 py-3 rounded-xl shrink-0">
+            <button type="button" onclick="openOAuthModal()" class="btn-primary text-sm font-medium px-5 py-3 rounded-xl shrink-0">
               + Create OAuth Client
             </button>
           </div>
@@ -1014,10 +1050,19 @@ export function renderDashboardPage(opts: {
           </div>
 
           <div id="new-oauth-box" class="hidden card p-6 border-[#bfdbfe] bg-[#eff6ff] space-y-3">
-            <div class="text-xs font-semibold text-[#1d4ed8] uppercase tracking-wider">Copy Client Secret now — shown only once</div>
-            <div class="text-xs space-y-2 font-mono text-[#1e3a8a] break-all">
-              <div><span class="text-[#60a5fa]">Client ID:</span> <span id="new-oauth-id"></span></div>
-              <div><span class="text-[#60a5fa]">Client Secret:</span> <span id="new-oauth-secret"></span></div>
+            <div class="flex items-center justify-between gap-3">
+              <div class="text-xs font-semibold text-[#1d4ed8] uppercase tracking-wider">Copy Client Secret now — shown only once</div>
+              <button type="button" onclick="document.getElementById('new-oauth-box').classList.add('hidden')" class="text-xs text-[#1d4ed8] hover:underline">Dismiss</button>
+            </div>
+            <div class="space-y-2 text-xs font-mono text-[#1e3a8a]">
+              <div class="flex items-center justify-between gap-3 bg-white/80 border border-[#bfdbfe] rounded-xl px-3.5 py-2.5">
+                <div class="break-all"><span class="text-[#3b82f6]">Client ID:</span> <span id="new-oauth-id"></span></div>
+                <button type="button" onclick="copyText(document.getElementById('new-oauth-id').textContent, 'Copied Client ID', this)" class="btn-secondary text-[11px] font-sans font-medium px-2.5 py-1 rounded-lg shrink-0">Copy</button>
+              </div>
+              <div class="flex items-center justify-between gap-3 bg-white/80 border border-[#bfdbfe] rounded-xl px-3.5 py-2.5">
+                <div class="break-all"><span class="text-[#3b82f6]">Client Secret:</span> <span id="new-oauth-secret"></span></div>
+                <button type="button" onclick="copyText(document.getElementById('new-oauth-secret').textContent, 'Copied Client Secret', this)" class="btn-secondary text-[11px] font-sans font-medium px-2.5 py-1 rounded-lg shrink-0">Copy</button>
+              </div>
             </div>
           </div>
 
@@ -1041,7 +1086,7 @@ export function renderDashboardPage(opts: {
               <p class="text-sm text-[#62605b]">Run this command in your terminal (add <code class="bg-[#f4f2ee] px-1.5 py-0.5 rounded">--url &lt;your-gateway&gt;</code> only if using a self-hosted instance):</p>
               <div class="bg-[#181816] text-[#e7e5e0] rounded-xl p-5 font-mono text-xs sm:text-sm flex items-center justify-between gap-4">
                 <span class="overflow-x-auto">npx slipport login</span>
-                <button onclick="copyText('npx slipport login', 'Copied login command')" class="bg-[#2c2b28] hover:bg-[#3d3c38] text-white text-xs px-3 py-1.5 rounded-lg shrink-0">Copy</button>
+                <button type="button" onclick="copyText('npx slipport login', 'Copied login command', this)" class="bg-[#2c2b28] hover:bg-[#3d3c38] text-white text-xs px-3 py-1.5 rounded-lg shrink-0">Copy</button>
               </div>
             </div>
 
@@ -1050,7 +1095,7 @@ export function renderDashboardPage(opts: {
               <p class="text-sm text-[#62605b]">Start the agent. No JSON config file required—it automatically pulls your servers from this console:</p>
               <div class="bg-[#181816] text-[#e7e5e0] rounded-xl p-5 font-mono text-xs sm:text-sm flex items-center justify-between gap-4">
                 <span>npx slipport up</span>
-                <button onclick="copyText('npx slipport up', 'Copied up command')" class="bg-[#2c2b28] hover:bg-[#3d3c38] text-white text-xs px-3 py-1.5 rounded-lg shrink-0">Copy</button>
+                <button type="button" onclick="copyText('npx slipport up', 'Copied up command', this)" class="bg-[#2c2b28] hover:bg-[#3d3c38] text-white text-xs px-3 py-1.5 rounded-lg shrink-0">Copy</button>
               </div>
             </div>
 
@@ -1066,200 +1111,597 @@ export function renderDashboardPage(opts: {
     </div>
 
     <!-- MODAL: ADD / EDIT MCP SERVER -->
-    <div id="server-modal" class="hidden fixed inset-0 z-50 bg-[#1c1b18]/40 backdrop-blur-[2px] flex items-center justify-center p-4 sm:p-6">
-      <div class="bg-white border border-[#e6e4df] rounded-2xl shadow-2xl w-full max-w-lg max-h-[92vh] overflow-y-auto p-7 sm:p-9">
-        <div class="flex items-center justify-between mb-6">
-          <h2 id="server-modal-title" class="text-xl font-semibold tracking-tight">Add MCP Server</h2>
-          <button onclick="closeModal('server-modal')" class="text-[#78756e] hover:text-[#1c1b18] text-xl leading-none px-2">×</button>
-        </div>
-
-        <div class="mb-6">
-          <div class="text-xs font-medium text-[#62605b] mb-2.5">Quick presets</div>
-          <div class="flex flex-wrap gap-2">
-            <button type="button" onclick="applyPreset('blender')" class="btn-secondary text-xs px-3 py-1.5 rounded-lg">Blender</button>
-            <button type="button" onclick="applyPreset('filesystem')" class="btn-secondary text-xs px-3 py-1.5 rounded-lg">Filesystem</button>
-            <button type="button" onclick="applyPreset('postgres')" class="btn-secondary text-xs px-3 py-1.5 rounded-lg">PostgreSQL</button>
-            <button type="button" onclick="applyPreset('github')" class="btn-secondary text-xs px-3 py-1.5 rounded-lg">GitHub</button>
-          </div>
-        </div>
-
-        <form id="server-form" onsubmit="submitServerForm(event)" class="space-y-5">
-          <input type="hidden" id="srv-id" />
-          <div class="grid sm:grid-cols-2 gap-4">
-            <div>
-              <label class="block text-xs font-medium text-[#474540] mb-1.5">URL Slug</label>
-              <input id="srv-slug" required pattern="[a-z0-9][a-z0-9-_]*" placeholder="blender" class="w-full bg-[#f8f7f4] border border-[#dcdad4] rounded-xl px-3.5 py-2.5 text-sm font-mono focus:outline-none focus:bg-white focus:border-[#2563eb]" />
-            </div>
-            <div>
-              <label class="block text-xs font-medium text-[#474540] mb-1.5">Display Name</label>
-              <input id="srv-name" required placeholder="Blender Local" class="w-full bg-[#f8f7f4] border border-[#dcdad4] rounded-xl px-3.5 py-2.5 text-sm focus:outline-none focus:bg-white focus:border-[#2563eb]" />
-            </div>
-          </div>
-
-          <div class="grid sm:grid-cols-3 gap-4">
-            <div>
-              <label class="block text-xs font-medium text-[#474540] mb-1.5">Command</label>
-              <input id="srv-command" required placeholder="uvx" class="w-full bg-[#f8f7f4] border border-[#dcdad4] rounded-xl px-3.5 py-2.5 text-sm font-mono focus:outline-none focus:bg-white focus:border-[#2563eb]" />
-            </div>
-            <div class="sm:col-span-2">
-              <label class="block text-xs font-medium text-[#474540] mb-1.5">Arguments (one per line or space-separated)</label>
-              <input id="srv-args" placeholder="blender-mcp" class="w-full bg-[#f8f7f4] border border-[#dcdad4] rounded-xl px-3.5 py-2.5 text-sm font-mono focus:outline-none focus:bg-white focus:border-[#2563eb]" />
-            </div>
-          </div>
-
+    <div id="server-modal" role="dialog" aria-modal="true" aria-labelledby="server-modal-title" class="hidden fixed inset-0 z-50 bg-[#1c1b18]/40 backdrop-blur-[2px] flex items-center justify-center p-3 sm:p-6" onclick="onModalBackdropClick(event, 'server-modal')">
+      <div class="modal-panel bg-white border border-[#e6e4df] rounded-2xl shadow-2xl w-full max-w-2xl max-h-[92vh] flex flex-col overflow-hidden" onclick="event.stopPropagation()">
+        <!-- Sticky Modal Header -->
+        <div class="flex items-start justify-between gap-4 px-6 sm:px-8 py-5 border-b border-[#eceae5] shrink-0">
           <div>
-            <label class="block text-xs font-medium text-[#474540] mb-1.5">Environment Variables (optional, KEY=VALUE per line)</label>
-            <textarea id="srv-env" rows="3" placeholder="GITHUB_PERSONAL_ACCESS_TOKEN=ghp_..." class="w-full bg-[#f8f7f4] border border-[#dcdad4] rounded-xl px-3.5 py-2.5 text-xs font-mono focus:outline-none focus:bg-white focus:border-[#2563eb]"></textarea>
+            <h2 id="server-modal-title" class="text-lg sm:text-xl font-semibold tracking-tight text-[#1c1b18]">Add MCP Server</h2>
+            <p id="server-modal-subtitle" class="text-xs text-[#62605b] mt-0.5">Configure a local stdio MCP process and sync it live to your CLI.</p>
+          </div>
+          <button type="button" onclick="closeModal('server-modal')" aria-label="Close modal" class="text-[#78756e] hover:text-[#1c1b18] hover:bg-[#f4f2ee] text-xl leading-none w-8 h-8 rounded-lg flex items-center justify-center transition">×</button>
+        </div>
+
+        <!-- Scrollable Modal Body -->
+        <form id="server-form" onsubmit="submitServerForm(event)" class="flex flex-col flex-1 min-h-0">
+          <div class="flex-1 overflow-y-auto px-6 sm:px-8 py-6 space-y-5">
+            <input type="hidden" id="srv-id" />
+
+            <!-- Quick Presets (Add mode only) -->
+            <div id="srv-presets-wrap" class="space-y-2">
+              <div class="text-xs font-medium text-[#62605b]">Quick presets</div>
+              <div class="flex flex-wrap gap-2">
+                <button type="button" data-preset="blender" onclick="applyPreset('blender')" class="preset-btn btn-secondary text-xs font-medium px-3 py-1.5 rounded-lg">Blender</button>
+                <button type="button" data-preset="filesystem" onclick="applyPreset('filesystem')" class="preset-btn btn-secondary text-xs font-medium px-3 py-1.5 rounded-lg">Filesystem</button>
+                <button type="button" data-preset="postgres" onclick="applyPreset('postgres')" class="preset-btn btn-secondary text-xs font-medium px-3 py-1.5 rounded-lg">PostgreSQL</button>
+                <button type="button" data-preset="github" onclick="applyPreset('github')" class="preset-btn btn-secondary text-xs font-medium px-3 py-1.5 rounded-lg">GitHub</button>
+              </div>
+            </div>
+
+            <!-- Identity: Display Name & URL Slug -->
+            <div class="grid sm:grid-cols-2 gap-4">
+              <div>
+                <label for="srv-name" class="block text-xs font-medium text-[#474540] mb-1.5">Display Name</label>
+                <input id="srv-name" required placeholder="Blender Local" oninput="onNameInput()" class="w-full bg-[#f8f7f4] border border-[#dcdad4] rounded-xl px-3.5 py-2.5 text-sm focus:outline-none focus:bg-white focus:border-[#2563eb]" />
+              </div>
+              <div>
+                <label for="srv-slug" class="block text-xs font-medium text-[#474540] mb-1.5">URL Slug</label>
+                <input id="srv-slug" required pattern="[a-z0-9][a-z0-9-_]*" placeholder="blender" oninput="onSlugInput()" class="w-full bg-[#f8f7f4] border border-[#dcdad4] rounded-xl px-3.5 py-2.5 text-sm font-mono focus:outline-none focus:bg-white focus:border-[#2563eb]" />
+                <div id="srv-url-preview" class="text-[11px] font-mono text-[#62605b] mt-1.5 truncate"></div>
+              </div>
+            </div>
+
+            <!-- Executable Command -->
+            <div>
+              <div class="flex flex-wrap items-center justify-between gap-2 mb-1.5">
+                <label for="srv-command" class="block text-xs font-medium text-[#474540]">Command</label>
+                <div class="flex items-center gap-1.5">
+                  <span class="text-[11px] text-[#8a8780]">Quick:</span>
+                  <button type="button" onclick="setCommand('npx')" class="text-[11px] font-mono text-[#474540] bg-[#f4f2ee] hover:bg-[#e8e5de] px-2 py-0.5 rounded-md transition">npx</button>
+                  <button type="button" onclick="setCommand('uvx')" class="text-[11px] font-mono text-[#474540] bg-[#f4f2ee] hover:bg-[#e8e5de] px-2 py-0.5 rounded-md transition">uvx</button>
+                  <button type="button" onclick="setCommand('node')" class="text-[11px] font-mono text-[#474540] bg-[#f4f2ee] hover:bg-[#e8e5de] px-2 py-0.5 rounded-md transition">node</button>
+                  <button type="button" onclick="setCommand('python3')" class="text-[11px] font-mono text-[#474540] bg-[#f4f2ee] hover:bg-[#e8e5de] px-2 py-0.5 rounded-md transition">python3</button>
+                </div>
+              </div>
+              <input id="srv-command" required placeholder="uvx or npx or /path/to/binary" oninput="updateServerPreview()" class="w-full bg-[#f8f7f4] border border-[#dcdad4] rounded-xl px-3.5 py-2.5 text-sm font-mono focus:outline-none focus:bg-white focus:border-[#2563eb]" />
+            </div>
+
+            <!-- Full-Width Auto-Growing Arguments -->
+            <div>
+              <div class="flex items-center justify-between gap-2 mb-1.5">
+                <label for="srv-args" class="block text-xs font-medium text-[#474540]">Arguments</label>
+                <span id="srv-args-count" class="text-[11px] font-mono text-[#78756e]">0 args</span>
+              </div>
+              <textarea id="srv-args" rows="2" placeholder="-y&#10;@modelcontextprotocol/server-filesystem&#10;&quot;/Users/you/My Folder&quot;" oninput="onArgsInput()" class="auto-grow w-full bg-[#f8f7f4] border border-[#dcdad4] rounded-xl px-3.5 py-2.5 text-xs sm:text-sm font-mono leading-relaxed focus:outline-none focus:bg-white focus:border-[#2563eb]"></textarea>
+              <div class="mt-1.5 flex flex-wrap items-center justify-between gap-2 text-[11px] text-[#78756e]">
+                <span>One per line or space-separated · wrap paths with spaces in <code class="bg-[#f4f2ee] px-1 rounded">&quot;...&quot;</code></span>
+              </div>
+              <div id="srv-cmd-preview" class="mt-2.5 bg-[#f8f7f4] border border-[#e6e4df] rounded-xl p-3 space-y-1.5">
+                <div class="text-[10px] font-semibold uppercase tracking-wider text-[#8a8780]">Parsed execution preview</div>
+                <div id="srv-cmd-tokens" class="flex flex-wrap items-center gap-1.5 text-xs font-mono"></div>
+              </div>
+            </div>
+
+            <!-- Environment Variables (Saved Encrypted Keys + Auto-Growing Input) -->
+            <div class="space-y-2.5">
+              <div class="flex items-center justify-between gap-2">
+                <label for="srv-env" class="block text-xs font-medium text-[#474540]">Environment Variables <span class="text-[#8a8780] font-normal">(optional)</span></label>
+                <span id="srv-env-count" class="text-[11px] font-mono text-[#78756e]">0 new</span>
+              </div>
+
+              <div id="srv-env-saved" class="hidden rounded-xl bg-[#f8f7f4] border border-[#e6e4df] p-3.5 space-y-2">
+                <div class="flex items-center justify-between gap-2">
+                  <span class="text-[11px] font-semibold text-[#474540]">Saved encrypted variables</span>
+                  <span class="text-[11px] text-[#78756e]">Kept automatically unless removed or overridden below</span>
+                </div>
+                <div id="srv-env-saved-list" class="flex flex-wrap gap-2"></div>
+              </div>
+
+              <textarea id="srv-env" rows="3" placeholder="GITHUB_PERSONAL_ACCESS_TOKEN=ghp_...&#10;NODE_ENV=production" oninput="onEnvInput()" class="auto-grow w-full bg-[#f8f7f4] border border-[#dcdad4] rounded-xl px-3.5 py-2.5 text-xs font-mono leading-relaxed focus:outline-none focus:bg-white focus:border-[#2563eb]"></textarea>
+              <div id="srv-env-hint" class="text-[11px] text-[#78756e]">One <code class="bg-[#f4f2ee] px-1 rounded">KEY=VALUE</code> per line · lines starting with <code class="bg-[#f4f2ee] px-1 rounded">#</code> are ignored.</div>
+              <div id="srv-env-warn" class="hidden text-[11px] text-[#b45309] bg-[#fffbeb] border border-[#fde68a] rounded-lg px-3 py-2"></div>
+            </div>
+
+            <div id="srv-error" class="hidden text-xs text-[#b91c1c] bg-[#fef2f2] border border-[#fecaca] rounded-xl px-3.5 py-2.5"></div>
           </div>
 
-          <div id="srv-error" class="hidden text-xs text-[#b91c1c] bg-[#fef2f2] border border-[#fecaca] rounded-xl px-3.5 py-2.5"></div>
-
-          <div class="pt-2 flex items-center justify-end gap-3">
-            <button type="button" onclick="closeModal('server-modal')" class="btn-secondary text-sm font-medium px-5 py-2.5 rounded-xl">Cancel</button>
-            <button type="submit" class="btn-primary text-sm font-medium px-6 py-2.5 rounded-xl">Save &amp; Sync</button>
+          <!-- Sticky Modal Footer -->
+          <div class="px-6 sm:px-8 py-4 border-t border-[#eceae5] bg-[#faf9f6] flex items-center justify-between gap-3 shrink-0">
+            <span class="hidden sm:inline text-[11px] text-[#78756e]">Encrypted at rest · live syncs when CLI is online</span>
+            <div class="flex items-center justify-end gap-3 ml-auto">
+              <button type="button" onclick="closeModal('server-modal')" class="btn-secondary text-sm font-medium px-5 py-2.5 rounded-xl">Cancel</button>
+              <button type="submit" id="srv-submit-btn" class="btn-primary text-sm font-medium px-6 py-2.5 rounded-xl">Save &amp; Sync</button>
+            </div>
           </div>
         </form>
       </div>
     </div>
 
     <!-- MODAL: GENERATE STATIC TOKEN -->
-    <div id="token-modal" class="hidden fixed inset-0 z-50 bg-[#1c1b18]/40 backdrop-blur-[2px] flex items-center justify-center p-4 sm:p-6">
-      <div class="bg-white border border-[#e6e4df] rounded-2xl shadow-2xl w-full max-w-md p-7 sm:p-9">
+    <div id="token-modal" role="dialog" aria-modal="true" aria-labelledby="token-modal-title" class="hidden fixed inset-0 z-50 bg-[#1c1b18]/40 backdrop-blur-[2px] flex items-center justify-center p-4 sm:p-6" onclick="onModalBackdropClick(event, 'token-modal')">
+      <div class="modal-panel bg-white border border-[#e6e4df] rounded-2xl shadow-2xl w-full max-w-md p-7 sm:p-8" onclick="event.stopPropagation()">
         <div class="flex items-center justify-between mb-6">
-          <h2 class="text-xl font-semibold tracking-tight">Generate Bearer Token</h2>
-          <button onclick="closeModal('token-modal')" class="text-[#78756e] hover:text-[#1c1b18] text-xl leading-none px-2">×</button>
+          <h2 id="token-modal-title" class="text-xl font-semibold tracking-tight">Generate Bearer Token</h2>
+          <button type="button" onclick="closeModal('token-modal')" aria-label="Close modal" class="text-[#78756e] hover:text-[#1c1b18] hover:bg-[#f4f2ee] text-xl leading-none w-8 h-8 rounded-lg flex items-center justify-center transition">×</button>
         </div>
         <form onsubmit="submitTokenForm(event)" class="space-y-5">
           <div>
-            <label class="block text-xs font-medium text-[#474540] mb-1.5">Token Name</label>
+            <label for="tok-name" class="block text-xs font-medium text-[#474540] mb-1.5">Token Name</label>
             <input id="tok-name" required placeholder="Cursor Laptop" class="w-full bg-[#f8f7f4] border border-[#dcdad4] rounded-xl px-3.5 py-2.5 text-sm focus:outline-none focus:bg-white focus:border-[#2563eb]" />
           </div>
           <div>
-            <label class="block text-xs font-medium text-[#474540] mb-1.5">Allowed Server Slug (* for all)</label>
+            <label for="tok-slug" class="block text-xs font-medium text-[#474540] mb-1.5">Allowed Server Slug (* for all)</label>
             <input id="tok-slug" value="*" required class="w-full bg-[#f8f7f4] border border-[#dcdad4] rounded-xl px-3.5 py-2.5 text-sm font-mono focus:outline-none focus:bg-white focus:border-[#2563eb]" />
+            <div id="tok-slug-chips" class="mt-2 flex flex-wrap gap-1.5"></div>
           </div>
           <div class="pt-2 flex justify-end gap-3">
             <button type="button" onclick="closeModal('token-modal')" class="btn-secondary text-sm font-medium px-5 py-2.5 rounded-xl">Cancel</button>
-            <button type="submit" class="btn-primary text-sm font-medium px-6 py-2.5 rounded-xl">Generate</button>
+            <button type="submit" id="tok-submit-btn" class="btn-primary text-sm font-medium px-6 py-2.5 rounded-xl">Generate</button>
           </div>
         </form>
       </div>
     </div>
 
     <!-- MODAL: CREATE OAUTH CLIENT -->
-    <div id="oauth-modal" class="hidden fixed inset-0 z-50 bg-[#1c1b18]/40 backdrop-blur-[2px] flex items-center justify-center p-4 sm:p-6">
-      <div class="bg-white border border-[#e6e4df] rounded-2xl shadow-2xl w-full max-w-md p-7 sm:p-9">
+    <div id="oauth-modal" role="dialog" aria-modal="true" aria-labelledby="oauth-modal-title" class="hidden fixed inset-0 z-50 bg-[#1c1b18]/40 backdrop-blur-[2px] flex items-center justify-center p-4 sm:p-6" onclick="onModalBackdropClick(event, 'oauth-modal')">
+      <div class="modal-panel bg-white border border-[#e6e4df] rounded-2xl shadow-2xl w-full max-w-md p-7 sm:p-8" onclick="event.stopPropagation()">
         <div class="flex items-center justify-between mb-6">
-          <h2 class="text-xl font-semibold tracking-tight">Create OAuth Client</h2>
-          <button onclick="closeModal('oauth-modal')" class="text-[#78756e] hover:text-[#1c1b18] text-xl leading-none px-2">×</button>
+          <h2 id="oauth-modal-title" class="text-xl font-semibold tracking-tight">Create OAuth Client</h2>
+          <button type="button" onclick="closeModal('oauth-modal')" aria-label="Close modal" class="text-[#78756e] hover:text-[#1c1b18] hover:bg-[#f4f2ee] text-xl leading-none w-8 h-8 rounded-lg flex items-center justify-center transition">×</button>
         </div>
         <form onsubmit="submitOAuthForm(event)" class="space-y-5">
           <div>
-            <label class="block text-xs font-medium text-[#474540] mb-1.5">Client Name</label>
+            <label for="oa-name" class="block text-xs font-medium text-[#474540] mb-1.5">Client Name</label>
             <input id="oa-name" required placeholder="Gemini Custom App" class="w-full bg-[#f8f7f4] border border-[#dcdad4] rounded-xl px-3.5 py-2.5 text-sm focus:outline-none focus:bg-white focus:border-[#2563eb]" />
           </div>
           <div class="pt-2 flex justify-end gap-3">
             <button type="button" onclick="closeModal('oauth-modal')" class="btn-secondary text-sm font-medium px-5 py-2.5 rounded-xl">Cancel</button>
-            <button type="submit" class="btn-primary text-sm font-medium px-6 py-2.5 rounded-xl">Create</button>
+            <button type="submit" id="oa-submit-btn" class="btn-primary text-sm font-medium px-6 py-2.5 rounded-xl">Create</button>
           </div>
         </form>
       </div>
     </div>
 
+    <!-- MODAL: CONFIRMATION DIALOG -->
+    <div id="confirm-modal" role="alertdialog" aria-modal="true" aria-labelledby="confirm-title" class="hidden fixed inset-0 z-50 bg-[#1c1b18]/40 backdrop-blur-[2px] flex items-center justify-center p-4 sm:p-6" onclick="onModalBackdropClick(event, 'confirm-modal')">
+      <div class="modal-panel bg-white border border-[#e6e4df] rounded-2xl shadow-2xl w-full max-w-sm p-6 sm:p-7 space-y-5" onclick="event.stopPropagation()">
+        <div class="space-y-2">
+          <h3 id="confirm-title" class="text-base font-semibold text-[#1c1b18]">Confirm action</h3>
+          <p id="confirm-message" class="text-sm text-[#62605b] leading-relaxed"></p>
+        </div>
+        <div class="flex items-center justify-end gap-3">
+          <button type="button" onclick="closeModal('confirm-modal')" class="btn-secondary text-xs font-medium px-4 py-2 rounded-xl">Cancel</button>
+          <button type="button" id="confirm-ok-btn" class="bg-[#dc2626] hover:bg-[#b91c1c] text-white text-xs font-medium px-4 py-2 rounded-xl transition">Confirm</button>
+        </div>
+      </div>
+    </div>
+
     <!-- Toast Notification -->
-    <div id="toast" class="hidden fixed bottom-6 right-6 z-50 bg-[#1c1b18] text-white text-xs font-medium px-4 py-3 rounded-xl shadow-lg"></div>
+    <div id="toast" role="status" aria-live="polite" class="hidden fixed bottom-6 right-6 z-50 bg-[#1c1b18] text-white text-xs font-medium px-4 py-3 rounded-xl shadow-lg flex items-center gap-2"></div>
 
     <script>
       const PUBLIC_URL = ${JSON.stringify(opts.publicUrl)};
+      const MAX_TUNNELS = ${Number(maxTunnels)};
       let cachedServers = [];
+      let slugManuallyEdited = false;
+      let initialEnvKeys = [];
+      let keptEnvKeys = [];
+      let pendingConfirmAction = null;
 
       const PRESETS = {
-        blender: { slug: 'blender', name: 'Blender Local', command: 'uvx', args: 'blender-mcp', env: '' },
-        filesystem: { slug: 'filesystem', name: 'Local Filesystem', command: 'npx', args: '-y @modelcontextprotocol/server-filesystem .', env: '' },
-        postgres: { slug: 'postgres', name: 'PostgreSQL Local', command: 'npx', args: '-y @modelcontextprotocol/server-postgres postgresql://localhost:5432/mydb', env: '' },
-        github: { slug: 'github', name: 'GitHub MCP', command: 'npx', args: '-y @modelcontextprotocol/server-github', env: 'GITHUB_PERSONAL_ACCESS_TOKEN=' }
+        blender: { slug: 'blender', name: 'Blender Local', command: 'uvx', args: 'blender-mcp', env: '', focus: 'srv-name' },
+        filesystem: { slug: 'filesystem', name: 'Local Filesystem', command: 'npx', args: '-y\\n@modelcontextprotocol/server-filesystem\\n.', env: '', focus: 'srv-args' },
+        postgres: { slug: 'postgres', name: 'PostgreSQL Local', command: 'npx', args: '-y\\n@modelcontextprotocol/server-postgres\\npostgresql://localhost:5432/mydb', env: '', focus: 'srv-args' },
+        github: { slug: 'github', name: 'GitHub MCP', command: 'npx', args: '-y\\n@modelcontextprotocol/server-github', env: 'GITHUB_PERSONAL_ACCESS_TOKEN=', focus: 'srv-env' }
       };
 
-      function showToast(msg) {
+      function esc(v) {
+        return String(v == null ? '' : v)
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;')
+          .replace(/'/g, '&#39;');
+      }
+
+      function showToast(msg, type) {
         const el = document.getElementById('toast');
-        el.textContent = msg;
-        el.classList.remove('hidden');
+        el.className = 'fixed bottom-6 right-6 z-50 text-xs font-medium px-4 py-3 rounded-xl shadow-lg flex items-center gap-2 '
+          + (type === 'error' ? 'bg-[#b91c1c] text-white' : 'bg-[#1c1b18] text-white');
+        el.innerHTML = (type === 'error' ? '<span>!</span>' : '<span class="text-[#4ade80]">✓</span>') + '<span>' + esc(msg) + '</span>';
         clearTimeout(window.__toastTimer);
-        window.__toastTimer = setTimeout(() => el.classList.add('hidden'), 2400);
+        window.__toastTimer = setTimeout(() => el.classList.add('hidden'), 2600);
       }
 
-      function copyText(text, label) {
-        navigator.clipboard.writeText(text).then(() => showToast(label || 'Copied to clipboard'));
+      function fallbackCopy(text, onDone) {
+        const ta = document.createElement('textarea');
+        ta.value = text;
+        ta.setAttribute('readonly', '');
+        ta.style.position = 'fixed';
+        ta.style.opacity = '0';
+        document.body.appendChild(ta);
+        ta.select();
+        try {
+          document.execCommand('copy');
+          onDone();
+        } catch {
+          showToast('Copy failed — please copy manually', 'error');
+        } finally {
+          document.body.removeChild(ta);
+        }
       }
 
-      function switchTab(name) {
+      function copyText(text, label, btnEl) {
+        const done = () => {
+          showToast(label || 'Copied to clipboard');
+          if (btnEl) {
+            const prev = btnEl.dataset.prevText || btnEl.textContent;
+            btnEl.dataset.prevText = prev;
+            btnEl.textContent = 'Copied ✓';
+            clearTimeout(btnEl.__copyTimer);
+            btnEl.__copyTimer = setTimeout(() => { btnEl.textContent = prev; }, 1600);
+          }
+        };
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(text).then(done).catch(() => fallbackCopy(text, done));
+        } else {
+          fallbackCopy(text, done);
+        }
+      }
+
+      function switchTab(name, skipHash) {
+        const valid = ['servers', 'tokens', 'oauth', 'setup'];
+        const target = valid.includes(name) ? name : 'servers';
         document.querySelectorAll('.tab-panel').forEach(p => p.classList.add('hidden'));
-        document.getElementById('tab-' + name).classList.remove('hidden');
+        document.getElementById('tab-' + target).classList.remove('hidden');
         document.querySelectorAll('.tab-btn').forEach(b => {
-          const active = b.dataset.tab === name;
-          b.className = 'tab-btn py-3.5 border-b-2 whitespace-nowrap ' + (active
+          const active = b.dataset.tab === target;
+          b.className = 'tab-btn py-3.5 border-b-2 whitespace-nowrap transition ' + (active
             ? 'border-[#1c1b18] font-medium text-[#1c1b18]'
             : 'border-transparent text-[#62605b] hover:text-[#1c1b18]');
         });
+        if (!skipHash && window.location.hash !== '#' + target) {
+          history.replaceState(null, '', '#' + target);
+        }
       }
 
       function closeModal(id) {
         document.getElementById(id).classList.add('hidden');
       }
 
+      function onModalBackdropClick(e, id) {
+        if (e.target && e.target.id === id) closeModal(id);
+      }
+
+      document.addEventListener('keydown', (e) => {
+        if (e.key !== 'Escape') return;
+        for (const id of ['confirm-modal', 'server-modal', 'token-modal', 'oauth-modal']) {
+          const el = document.getElementById(id);
+          if (el && !el.classList.contains('hidden')) {
+            closeModal(id);
+            break;
+          }
+        }
+      });
+
+      function openConfirmModal(opts) {
+        document.getElementById('confirm-title').textContent = opts.title || 'Confirm action';
+        document.getElementById('confirm-message').textContent = opts.message || '';
+        const okBtn = document.getElementById('confirm-ok-btn');
+        okBtn.textContent = opts.confirmLabel || 'Confirm';
+        pendingConfirmAction = opts.onConfirm;
+        document.getElementById('confirm-modal').classList.remove('hidden');
+      }
+
+      document.getElementById('confirm-ok-btn').addEventListener('click', async () => {
+        const fn = pendingConfirmAction;
+        closeModal('confirm-modal');
+        pendingConfirmAction = null;
+        if (typeof fn === 'function') await fn();
+      });
+
+      function autoGrow(el, minPx, maxPx) {
+        if (!el) return;
+        el.style.height = 'auto';
+        const next = Math.max(minPx || 72, Math.min(el.scrollHeight + 2, maxPx || 360));
+        el.style.height = next + 'px';
+      }
+
+      function slugifyName(name) {
+        return String(name || '')
+          .toLowerCase()
+          .trim()
+          .replace(/[^a-z0-9-_]+/g, '-')
+          .replace(/^[-_]+|[-_]+$/g, '')
+          .slice(0, 62);
+      }
+
+      function parseArgsInput(raw) {
+        const tokens = [];
+        let cur = '';
+        let quote = null;
+        let hasToken = false;
+        for (let i = 0; i < raw.length; i++) {
+          const ch = raw[i];
+          if (quote) {
+            if (ch === '\\\\' && raw[i + 1] === quote) {
+              cur += quote;
+              i++;
+            } else if (ch === quote) {
+              quote = null;
+            } else {
+              cur += ch;
+            }
+          } else if (ch === '"' || ch === "'") {
+            quote = ch;
+            hasToken = true;
+          } else if (ch === ' ' || ch === '\\t' || ch === '\\n' || ch === '\\r') {
+            if (hasToken) {
+              tokens.push(cur);
+              cur = '';
+              hasToken = false;
+            }
+          } else {
+            cur += ch;
+            hasToken = true;
+          }
+        }
+        if (hasToken) tokens.push(cur);
+        return tokens;
+      }
+
+      function formatArgsForInput(args) {
+        return (args || []).map(a => {
+          const s = String(a);
+          if (s === '' || /[\\s"']/.test(s)) {
+            return '"' + s.replace(/"/g, '\\\\"') + '"';
+          }
+          return s;
+        }).join('\\n');
+      }
+
+      function inspectEnvLines(raw) {
+        const env = {};
+        const invalidLines = [];
+        const lines = String(raw || '').split(/\\r?\\n/);
+        lines.forEach((line, idx) => {
+          const trimmed = line.trim();
+          if (!trimmed || trimmed.startsWith('#')) return;
+          const eq = trimmed.indexOf('=');
+          if (eq <= 0) {
+            invalidLines.push(idx + 1);
+            return;
+          }
+          const key = trimmed.slice(0, eq).trim();
+          if (!key) {
+            invalidLines.push(idx + 1);
+            return;
+          }
+          env[key] = trimmed.slice(eq + 1).trim();
+        });
+        return { env, invalidLines };
+      }
+
+      function parseEnvLines(raw) {
+        return inspectEnvLines(raw).env;
+      }
+
+      function updateUrlPreview() {
+        const slug = (document.getElementById('srv-slug').value || '').trim().toLowerCase() || '<slug>';
+        const cleanBase = PUBLIC_URL.replace(/\\/+$/, '');
+        document.getElementById('srv-url-preview').textContent = 'Endpoint: ' + cleanBase + '/' + slug + '/mcp';
+      }
+
+      function updateServerPreview() {
+        const cmd = document.getElementById('srv-command').value.trim();
+        const args = parseArgsInput(document.getElementById('srv-args').value);
+        document.getElementById('srv-args-count').textContent = args.length + (args.length === 1 ? ' arg' : ' args');
+        const box = document.getElementById('srv-cmd-tokens');
+        if (!cmd && !args.length) {
+          box.innerHTML = '<span class="text-[#8a8780]">Enter a command and arguments above to preview...</span>';
+          return;
+        }
+        const parts = [];
+        if (cmd) {
+          parts.push('<span class="bg-[#1c1b18] text-white px-2 py-0.5 rounded-md">' + esc(cmd) + '</span>');
+        }
+        args.forEach(a => {
+          parts.push('<span class="bg-white border border-[#dcdad4] text-[#1c1b18] px-2 py-0.5 rounded-md break-all">' + esc(a) + '</span>');
+        });
+        box.innerHTML = parts.join('');
+      }
+
+      function renderSavedEnvChips() {
+        const wrap = document.getElementById('srv-env-saved');
+        const list = document.getElementById('srv-env-saved-list');
+        if (!initialEnvKeys.length) {
+          wrap.classList.add('hidden');
+          list.innerHTML = '';
+          return;
+        }
+        wrap.classList.remove('hidden');
+        const newEnv = parseEnvLines(document.getElementById('srv-env').value);
+        list.innerHTML = initialEnvKeys.map(key => {
+          const isKept = keptEnvKeys.includes(key);
+          const isOverridden = Object.prototype.hasOwnProperty.call(newEnv, key);
+          if (!isKept) {
+            return '<span class="inline-flex items-center gap-1.5 text-[11px] font-mono bg-white border border-[#fecaca] text-[#991b1b] px-2.5 py-1 rounded-lg">'
+              + '<span class="line-through opacity-75">' + esc(key) + '</span>'
+              + '<button type="button" data-restore-env="' + esc(key) + '" class="font-sans text-[11px] font-medium text-[#2563eb] hover:underline ml-1">Undo</button>'
+              + '</span>';
+          }
+          return '<span class="inline-flex items-center gap-1.5 text-[11px] font-mono bg-white border border-[#dcdad4] text-[#1c1b18] px-2.5 py-1 rounded-lg">'
+            + '<span>' + esc(key) + '</span>'
+            + (isOverridden
+              ? '<span class="font-sans text-[10px] font-medium text-[#1d4ed8] bg-[#eff4ff] px-1.5 py-0.2 rounded">overridden</span>'
+              : '<span class="text-[#8a8780]">••••••</span>')
+            + '<button type="button" data-remove-env="' + esc(key) + '" aria-label="Remove ' + esc(key) + '" class="text-[#78756e] hover:text-[#dc2626] font-sans text-sm leading-none px-0.5">×</button>'
+            + '</span>';
+        }).join('');
+      }
+
+      document.getElementById('srv-env-saved-list').addEventListener('click', (e) => {
+        const remBtn = e.target.closest('[data-remove-env]');
+        if (remBtn) {
+          const k = remBtn.getAttribute('data-remove-env');
+          keptEnvKeys = keptEnvKeys.filter(item => item !== k);
+          renderSavedEnvChips();
+          return;
+        }
+        const resBtn = e.target.closest('[data-restore-env]');
+        if (resBtn) {
+          const k = resBtn.getAttribute('data-restore-env');
+          if (!keptEnvKeys.includes(k)) keptEnvKeys.push(k);
+          renderSavedEnvChips();
+        }
+      });
+
+      function updateEnvStatus() {
+        const { env, invalidLines } = inspectEnvLines(document.getElementById('srv-env').value);
+        const count = Object.keys(env).length;
+        document.getElementById('srv-env-count').textContent = count + (count === 1 ? ' new variable' : ' new variables');
+        const warn = document.getElementById('srv-env-warn');
+        if (invalidLines.length) {
+          warn.textContent = 'Line ' + invalidLines.join(', ') + ' missing "=" (expected KEY=VALUE).';
+          warn.classList.remove('hidden');
+        } else {
+          warn.classList.add('hidden');
+        }
+        renderSavedEnvChips();
+      }
+
+      function onNameInput() {
+        const isEdit = Boolean(document.getElementById('srv-id').value);
+        if (!isEdit && !slugManuallyEdited) {
+          document.getElementById('srv-slug').value = slugifyName(document.getElementById('srv-name').value);
+          updateUrlPreview();
+        }
+      }
+
+      function onSlugInput() {
+        slugManuallyEdited = true;
+        updateUrlPreview();
+      }
+
+      function setCommand(cmd) {
+        document.getElementById('srv-command').value = cmd;
+        updateServerPreview();
+        document.getElementById('srv-args').focus();
+      }
+
+      function onArgsInput() {
+        autoGrow(document.getElementById('srv-args'), 76, 220);
+        updateServerPreview();
+      }
+
+      function onEnvInput() {
+        autoGrow(document.getElementById('srv-env'), 92, 380);
+        updateEnvStatus();
+      }
+
+      function highlightPreset(activeKey) {
+        document.querySelectorAll('.preset-btn').forEach(btn => {
+          const isMatch = btn.dataset.preset === activeKey;
+          btn.className = 'preset-btn text-xs font-medium px-3 py-1.5 rounded-lg transition '
+            + (isMatch
+              ? 'bg-[#1c1b18] text-white border border-[#1c1b18]'
+              : 'btn-secondary');
+        });
+      }
+
       function applyPreset(key) {
         const p = PRESETS[key];
         if (!p) return;
+        slugManuallyEdited = true;
+        highlightPreset(key);
         document.getElementById('srv-slug').value = p.slug;
         document.getElementById('srv-name').value = p.name;
         document.getElementById('srv-command').value = p.command;
         document.getElementById('srv-args').value = p.args;
         document.getElementById('srv-env').value = p.env;
+        updateUrlPreview();
+        onArgsInput();
+        onEnvInput();
+        const focusEl = document.getElementById(p.focus || 'srv-args');
+        if (focusEl) {
+          focusEl.focus();
+          if (focusEl.setSelectionRange && focusEl.value) {
+            const len = focusEl.value.length;
+            focusEl.setSelectionRange(len, len);
+          }
+        }
       }
 
       function openServerModal(serverId) {
         document.getElementById('srv-error').classList.add('hidden');
         const srv = serverId ? cachedServers.find(s => s.id === serverId) : null;
-        document.getElementById('server-modal-title').textContent = srv ? 'Edit MCP Server' : 'Add MCP Server';
+        const isEdit = Boolean(srv);
+
+        document.getElementById('server-modal-title').textContent = isEdit ? 'Edit MCP Server' : 'Add MCP Server';
+        document.getElementById('server-modal-subtitle').textContent = isEdit
+          ? 'Update command, arguments, or environment variables and re-sync live.'
+          : 'Configure a local stdio MCP process and sync it live to your CLI.';
+        document.getElementById('srv-presets-wrap').classList.toggle('hidden', isEdit);
+        highlightPreset('');
+
+        slugManuallyEdited = isEdit;
+        initialEnvKeys = isEdit && Array.isArray(srv.envKeys) ? srv.envKeys.slice() : [];
+        keptEnvKeys = initialEnvKeys.slice();
+
         document.getElementById('srv-id').value = srv ? srv.id : '';
         document.getElementById('srv-slug').value = srv ? srv.slug : '';
         document.getElementById('srv-name').value = srv ? srv.displayName : '';
         document.getElementById('srv-command').value = srv ? srv.command : '';
-        document.getElementById('srv-args').value = srv ? (srv.args || []).join(' ') : '';
+        document.getElementById('srv-args').value = srv ? formatArgsForInput(srv.args || []) : '';
         document.getElementById('srv-env').value = '';
+
         document.getElementById('server-modal').classList.remove('hidden');
+        updateUrlPreview();
+        onArgsInput();
+        onEnvInput();
+        setTimeout(() => document.getElementById(isEdit ? 'srv-args' : 'srv-name').focus(), 20);
       }
 
       function openTokenModal() {
         document.getElementById('tok-name').value = '';
         document.getElementById('tok-slug').value = '*';
+        const chipsWrap = document.getElementById('tok-slug-chips');
+        const slugs = ['*', ...cachedServers.filter(s => !s.localOnly).map(s => s.slug)];
+        chipsWrap.innerHTML = slugs.map(sl =>
+          '<button type="button" data-pick-slug="' + esc(sl) + '" class="text-[11px] font-mono bg-[#f4f2ee] hover:bg-[#e8e5de] text-[#474540] px-2.5 py-1 rounded-lg transition">'
+          + (sl === '*' ? '* (all)' : esc(sl))
+          + '</button>'
+        ).join('');
         document.getElementById('token-modal').classList.remove('hidden');
+        setTimeout(() => document.getElementById('tok-name').focus(), 20);
       }
+
+      document.getElementById('tok-slug-chips').addEventListener('click', (e) => {
+        const btn = e.target.closest('[data-pick-slug]');
+        if (btn) document.getElementById('tok-slug').value = btn.getAttribute('data-pick-slug');
+      });
 
       function openOAuthModal() {
         document.getElementById('oa-name').value = '';
         document.getElementById('oauth-modal').classList.remove('hidden');
-      }
-
-      function parseEnvLines(raw) {
-        const env = {};
-        for (const line of raw.split(/\\r?\\n/)) {
-          const trimmed = line.trim();
-          if (!trimmed || trimmed.startsWith('#')) continue;
-          const eq = trimmed.indexOf('=');
-          if (eq > 0) env[trimmed.slice(0, eq).trim()] = trimmed.slice(eq + 1).trim();
-        }
-        return env;
+        setTimeout(() => document.getElementById('oa-name').focus(), 20);
       }
 
       async function submitServerForm(e) {
         e.preventDefault();
         const errEl = document.getElementById('srv-error');
+        const submitBtn = document.getElementById('srv-submit-btn');
         errEl.classList.add('hidden');
+
         const id = document.getElementById('srv-id').value;
-        const argsRaw = document.getElementById('srv-args').value.trim();
-        const args = argsRaw ? argsRaw.split(/\\s+/).filter(Boolean) : [];
+        const args = parseArgsInput(document.getElementById('srv-args').value);
         const envRaw = document.getElementById('srv-env').value.trim();
+        const { env: parsedEnv, invalidLines } = inspectEnvLines(envRaw);
+        if (invalidLines.length) {
+          errEl.textContent = 'Invalid environment variable format on line ' + invalidLines.join(', ') + '. Use KEY=VALUE.';
+          errEl.classList.remove('hidden');
+          return;
+        }
 
         const payload = {
           slug: document.getElementById('srv-slug').value.trim().toLowerCase(),
@@ -1267,214 +1709,372 @@ export function renderDashboardPage(opts: {
           command: document.getElementById('srv-command').value.trim(),
           args
         };
-        if (envRaw || !id) {
-          payload.env = parseEnvLines(envRaw);
+
+        const envRemoved = keptEnvKeys.length !== initialEnvKeys.length;
+        if (!id) {
+          payload.env = parsedEnv;
+        } else if (envRaw || envRemoved) {
+          payload.env = parsedEnv;
+          payload.keepEnvKeys = keptEnvKeys;
         }
 
-        const res = await fetch(id ? '/api/servers/' + id : '/api/servers', {
-          method: id ? 'PATCH' : 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(payload)
-        });
-        const data = await res.json();
-        if (!res.ok) {
-          errEl.textContent = data.error || 'Failed to save server';
+        submitBtn.disabled = true;
+        submitBtn.textContent = 'Saving...';
+        try {
+          const res = await fetch(id ? '/api/servers/' + encodeURIComponent(id) : '/api/servers', {
+            method: id ? 'PATCH' : 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(payload)
+          });
+          const data = await res.json().catch(() => ({}));
+          if (!res.ok) {
+            errEl.textContent = data.error || 'Failed to save server';
+            errEl.classList.remove('hidden');
+            return;
+          }
+          closeModal('server-modal');
+          showToast(data.synced ? 'Saved & synced live to your laptop' : 'Saved (start CLI to sync)');
+          setTimeout(loadAll, 250);
+        } catch {
+          errEl.textContent = 'Network error while saving server. Please try again.';
           errEl.classList.remove('hidden');
-          return;
+        } finally {
+          submitBtn.disabled = false;
+          submitBtn.textContent = 'Save & Sync';
         }
-        closeModal('server-modal');
-        showToast(data.synced ? 'Saved & synced live to your laptop' : 'Saved (start CLI to sync)');
-        setTimeout(loadAll, 350);
       }
 
       async function toggleServer(id, enabled) {
-        const res = await fetch('/api/servers/' + id, {
-          method: 'PATCH',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ enabled })
-        });
-        if (res.ok) {
-          showToast(enabled ? 'Server enabled & synced' : 'Server paused');
-          setTimeout(loadAll, 350);
+        try {
+          const res = await fetch('/api/servers/' + encodeURIComponent(id), {
+            method: 'PATCH',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ enabled })
+          });
+          if (res.ok) {
+            showToast(enabled ? 'Server enabled & synced' : 'Server paused');
+            setTimeout(loadAll, 250);
+          } else {
+            showToast('Failed to update server status', 'error');
+          }
+        } catch {
+          showToast('Network error updating server', 'error');
         }
       }
 
-      async function deleteServer(id, slug) {
-        if (!confirm('Remove "' + slug + '" from Slipport?')) return;
-        const res = await fetch('/api/servers/' + id, { method: 'DELETE' });
-        if (res.ok) {
-          showToast('Server removed');
-          setTimeout(loadAll, 350);
-        }
+      function deleteServer(id, slug) {
+        openConfirmModal({
+          title: 'Remove MCP Server',
+          message: 'Remove "' + slug + '" from Slipport? Any AI client using this endpoint will immediately lose access.',
+          confirmLabel: 'Remove Server',
+          onConfirm: async () => {
+            const res = await fetch('/api/servers/' + encodeURIComponent(id), { method: 'DELETE' });
+            if (res.ok) {
+              showToast('Server removed');
+              setTimeout(loadAll, 250);
+            } else {
+              showToast('Failed to remove server', 'error');
+            }
+          }
+        });
       }
 
       async function submitTokenForm(e) {
         e.preventDefault();
+        const btn = document.getElementById('tok-submit-btn');
         const name = document.getElementById('tok-name').value.trim();
         const allowedSlug = document.getElementById('tok-slug').value.trim() || '*';
-        const res = await fetch('/api/tokens', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ name, allowedSlug })
-        }).then(r => r.json());
-        closeModal('token-modal');
-        if (res.token) {
-          document.getElementById('new-token-val').textContent = res.token;
-          document.getElementById('new-token-box').classList.remove('hidden');
-          showToast('Bearer token generated');
-          loadAll();
+        btn.disabled = true;
+        btn.textContent = 'Generating...';
+        try {
+          const res = await fetch('/api/tokens', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ name, allowedSlug })
+          }).then(r => r.json());
+          closeModal('token-modal');
+          if (res.token) {
+            document.getElementById('new-token-val').textContent = res.token;
+            document.getElementById('new-token-box').classList.remove('hidden');
+            showToast('Bearer token generated');
+            loadAll();
+          }
+        } catch {
+          showToast('Failed to generate token', 'error');
+        } finally {
+          btn.disabled = false;
+          btn.textContent = 'Generate';
         }
       }
 
-      async function revokeOAuthGrant(id) {
-        if (!confirm('Revoke OAuth access for this AI client?')) return;
-        await fetch('/api/oauth-grants/' + id, { method: 'DELETE' });
-        showToast('OAuth access revoked');
-        loadAll();
+      function revokeOAuthGrant(id, clientName) {
+        openConfirmModal({
+          title: 'Revoke OAuth Access',
+          message: 'Revoke access for "' + (clientName || 'this AI client') + '"? It will need to re-authorize to call your MCP servers.',
+          confirmLabel: 'Revoke Access',
+          onConfirm: async () => {
+            const res = await fetch('/api/oauth-grants/' + encodeURIComponent(id), { method: 'DELETE' });
+            if (res.ok) {
+              showToast('OAuth access revoked');
+              loadAll();
+            } else {
+              showToast('Failed to revoke access', 'error');
+            }
+          }
+        });
       }
 
-      async function revokeToken(id) {
-        await fetch('/api/tokens/' + id, { method: 'DELETE' });
-        showToast('Token revoked');
-        loadAll();
+      function revokeToken(id, name) {
+        openConfirmModal({
+          title: 'Revoke Bearer Token',
+          message: 'Revoke token "' + (name || 'API Token') + '"? Scripts or clients using it will receive 401 Unauthorized.',
+          confirmLabel: 'Revoke Token',
+          onConfirm: async () => {
+            const res = await fetch('/api/tokens/' + encodeURIComponent(id), { method: 'DELETE' });
+            if (res.ok) {
+              showToast('Token revoked');
+              loadAll();
+            } else {
+              showToast('Failed to revoke token', 'error');
+            }
+          }
+        });
       }
 
       async function submitOAuthForm(e) {
         e.preventDefault();
+        const btn = document.getElementById('oa-submit-btn');
         const clientName = document.getElementById('oa-name').value.trim();
-        const res = await fetch('/api/oauth-clients', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ clientName })
-        }).then(r => r.json());
-        closeModal('oauth-modal');
-        if (res.clientId) {
-          document.getElementById('new-oauth-id').textContent = res.clientId;
-          document.getElementById('new-oauth-secret').textContent = res.clientSecret;
-          document.getElementById('new-oauth-box').classList.remove('hidden');
-          showToast('OAuth client created');
-          loadAll();
+        btn.disabled = true;
+        btn.textContent = 'Creating...';
+        try {
+          const res = await fetch('/api/oauth-clients', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ clientName })
+          }).then(r => r.json());
+          closeModal('oauth-modal');
+          if (res.clientId) {
+            document.getElementById('new-oauth-id').textContent = res.clientId;
+            document.getElementById('new-oauth-secret').textContent = res.clientSecret;
+            document.getElementById('new-oauth-box').classList.remove('hidden');
+            showToast('OAuth client created');
+            loadAll();
+          }
+        } catch {
+          showToast('Failed to create OAuth client', 'error');
+        } finally {
+          btn.disabled = false;
+          btn.textContent = 'Create';
+        }
+      }
+
+      function copyClientSnippet(slug, btnEl) {
+        const cleanBase = PUBLIC_URL.replace(/\\/+$/, '');
+        const snippet = JSON.stringify({
+          mcpServers: {
+            [slug]: {
+              url: cleanBase + '/' + slug + '/mcp',
+              headers: {
+                Authorization: 'Bearer YOUR_API_TOKEN'
+              }
+            }
+          }
+        }, null, 2);
+        copyText(snippet, 'Copied MCP JSON config', btnEl);
+      }
+
+      document.getElementById('servers-list').addEventListener('click', (e) => {
+        const copyUrlBtn = e.target.closest('[data-copy-url]');
+        if (copyUrlBtn) return copyText(copyUrlBtn.getAttribute('data-copy-url'), 'Copied MCP URL', copyUrlBtn);
+
+        const copyJsonBtn = e.target.closest('[data-copy-json]');
+        if (copyJsonBtn) return copyClientSnippet(copyJsonBtn.getAttribute('data-copy-json'), copyJsonBtn);
+
+        const toggleBtn = e.target.closest('[data-toggle-id]');
+        if (toggleBtn) return toggleServer(toggleBtn.getAttribute('data-toggle-id'), toggleBtn.getAttribute('data-toggle-next') === 'true');
+
+        const editBtn = e.target.closest('[data-edit-id]');
+        if (editBtn) return openServerModal(editBtn.getAttribute('data-edit-id'));
+
+        const delBtn = e.target.closest('[data-del-id]');
+        if (delBtn) return deleteServer(delBtn.getAttribute('data-del-id'), delBtn.getAttribute('data-del-slug'));
+      });
+
+      document.getElementById('tokens-list').addEventListener('click', (e) => {
+        const btn = e.target.closest('[data-revoke-token]');
+        if (btn) revokeToken(btn.getAttribute('data-revoke-token'), btn.getAttribute('data-token-name'));
+      });
+
+      document.getElementById('oauth-grants-list').addEventListener('click', (e) => {
+        const btn = e.target.closest('[data-revoke-grant]');
+        if (btn) revokeOAuthGrant(btn.getAttribute('data-revoke-grant'), btn.getAttribute('data-grant-name'));
+      });
+
+      async function manualRefresh() {
+        const btn = document.getElementById('refresh-btn');
+        if (btn) btn.textContent = 'Refreshing...';
+        await loadAll();
+        if (btn) {
+          btn.textContent = 'Synced ✓';
+          setTimeout(() => { btn.textContent = 'Refresh'; }, 1200);
         }
       }
 
       async function loadAll() {
-        const [srvRes, tokRes, oaRes, grRes] = await Promise.all([
-          fetch('/api/servers').then(r => r.json()),
-          fetch('/api/tokens').then(r => r.json()),
-          fetch('/api/oauth-clients').then(r => r.json()),
-          fetch('/api/oauth-grants').then(r => r.json())
-        ]);
+        try {
+          const [srvRes, tokRes, oaRes, grRes] = await Promise.all([
+            fetch('/api/servers').then(r => r.json()),
+            fetch('/api/tokens').then(r => r.json()),
+            fetch('/api/oauth-clients').then(r => r.json()),
+            fetch('/api/oauth-grants').then(r => r.json())
+          ]);
 
-        // Update Agent Banner
-        const dot = document.getElementById('agent-dot');
-        const title = document.getElementById('agent-title');
-        const sub = document.getElementById('agent-subtitle');
-        if (srvRes.agent?.connected) {
-          dot.className = 'mt-1 sm:mt-0 w-3 h-3 rounded-full bg-[#16a34a] shrink-0';
-          title.textContent = 'Local Agent Connected · ' + (srvRes.agent.deviceName || 'Your Machine');
-          sub.textContent = srvRes.agent.localOnly
-            ? 'Running in --local-only mode (dashboard remote sync disabled).'
-            : 'Live WebSocket tunnel active. Server changes below sync to your laptop immediately.';
-        } else {
-          dot.className = 'mt-1 sm:mt-0 w-3 h-3 rounded-full bg-[#d6d3cd] shrink-0';
-          title.textContent = 'Local Agent Offline';
-          sub.innerHTML = 'Run <code class="bg-[#f4f2ee] px-1.5 py-0.5 rounded">npx slipport up</code> on your computer to bring your MCP servers online.';
-        }
-
-        // Render Servers
-        cachedServers = srvRes.servers || [];
-        const sEl = document.getElementById('servers-list');
-        if (!cachedServers.length) {
-          sEl.innerHTML = '<div class="p-12 text-center space-y-3">'
-            + '<div class="text-sm font-medium text-[#1c1b18]">No MCP servers configured yet</div>'
-            + '<p class="text-xs text-[#62605b] max-w-md mx-auto">Click <strong>+ Add MCP Server</strong> to add Blender, Filesystem, Postgres, or any custom stdio command. It will sync to your laptop automatically.</p>'
-            + '</div>';
-        } else {
-          sEl.innerHTML = cachedServers.map(s => {
-            const statusHtml = !s.enabled
-              ? '<span class="inline-flex items-center gap-1.5 text-xs font-medium text-[#a16207] bg-[#fefce8] border border-[#fef08a] px-2.5 py-1 rounded-full"><span class="w-1.5 h-1.5 rounded-full bg-[#eab308]"></span>Paused</span>'
-              : s.runtimeStatus === 'error'
-                ? '<span class="inline-flex items-center gap-1.5 text-xs font-medium text-[#b91c1c] bg-[#fef2f2] border border-[#fecaca] px-2.5 py-1 rounded-full"><span class="w-1.5 h-1.5 rounded-full bg-[#dc2626]"></span>Error</span>'
-                : s.online
-                  ? '<span class="inline-flex items-center gap-1.5 text-xs font-medium text-[#15803d] bg-[#f0fdf4] border border-[#bbf7d0] px-2.5 py-1 rounded-full"><span class="w-1.5 h-1.5 rounded-full bg-[#16a34a]"></span>Online</span>'
-                  : '<span class="inline-flex items-center gap-1.5 text-xs font-medium text-[#62605b] bg-[#f4f2ee] border border-[#e6e4df] px-2.5 py-1 rounded-full"><span class="w-1.5 h-1.5 rounded-full bg-[#a8a49c]"></span>Offline</span>';
-            const errorHtml = s.lastError
-              ? '<div class="mt-2 text-xs font-mono text-[#b91c1c] bg-[#fef2f2] border border-[#fecaca] rounded-lg px-3 py-2 break-all">' + s.lastError.replace(/</g, '&lt;') + '</div>'
-              : '';
-
-            const cmdStr = [s.command, ...(s.args || [])].join(' ');
-            const actionsHtml = s.localOnly
-              ? '<span class="text-xs text-[#8a8780]">Local CLI</span>'
-              : '<button onclick="toggleServer(\\'' + s.id + '\\', ' + (!s.enabled) + ')" class="btn-secondary text-xs font-medium px-3 py-1.5 rounded-lg">' + (s.enabled ? 'Pause' : 'Enable') + '</button>'
-                + '<button onclick="openServerModal(\\'' + s.id + '\\')" class="btn-secondary text-xs font-medium px-3 py-1.5 rounded-lg">Edit</button>'
-                + '<button onclick="deleteServer(\\'' + s.id + '\\', \\'' + s.slug + '\\')" class="text-xs font-medium text-[#dc2626] hover:bg-[#fef2f2] px-2.5 py-1.5 rounded-lg">Delete</button>';
-
-            return '<div class="p-6 sm:p-7 flex flex-col lg:flex-row lg:items-center justify-between gap-5 hover:bg-[#fcfbf9] transition">'
-              + '<div class="space-y-2 min-w-0">'
-              + '<div class="flex flex-wrap items-center gap-3">'
-              + '<span class="text-base font-semibold text-[#1c1b18]">' + s.displayName + '</span>'
-              + statusHtml
-              + '</div>'
-              + '<div class="flex flex-wrap items-center gap-2 text-xs">'
-              + '<code class="text-[#2563eb] bg-[#eff4ff] border border-[#dbeafe] px-2.5 py-1 rounded-lg break-all">' + s.url + '</code>'
-              + '<code class="text-[#62605b] bg-[#f4f2ee] px-2.5 py-1 rounded-lg break-all">' + cmdStr + '</code>'
-              + '</div>'
-              + errorHtml
-              + '</div>'
-              + '<div class="flex flex-wrap items-center gap-2.5 shrink-0">'
-              + '<button onclick="copyText(\\'' + s.url + '\\', \\'Copied MCP URL\\')" class="btn-accent text-xs font-medium px-3.5 py-1.5 rounded-lg">Copy URL</button>'
-              + actionsHtml
-              + '</div></div>';
-          }).join('');
-        }
-
-        // Render Tokens
-        const tokens = tokRes.tokens || [];
-        const tEl = document.getElementById('tokens-list');
-        if (!tokens.length) {
-          tEl.innerHTML = '<div class="p-10 text-center text-sm text-[#78756e]">No static tokens created yet.</div>';
-        } else {
-          tEl.innerHTML = tokens.map(tok =>
-            '<div class="p-6 flex items-center justify-between gap-4">'
-            + '<div class="space-y-1"><div class="text-sm font-medium text-[#1c1b18]">' + tok.name + '</div>'
-            + '<div class="text-xs font-mono text-[#78756e]">' + tok.tokenPrefix + '… · scope: ' + tok.allowedSlug + '</div></div>'
-            + (tok.revokedAt ? '<span class="text-xs text-[#dc2626]">Revoked</span>' : '<button onclick="revokeToken(\\'' + tok.id + '\\')" class="text-xs font-medium text-[#dc2626] hover:underline">Revoke</button>')
-            + '</div>'
-          ).join('');
-        }
-
-        // Render Active OAuth Grants
-        const grants = grRes.grants || [];
-        const gEl = document.getElementById('oauth-grants-list');
-        if (gEl) {
-          if (!grants.length) {
-            gEl.innerHTML = '<div class="p-8 text-center text-sm text-[#78756e]">No AI clients connected via OAuth 2.1 yet. Paste an MCP URL into Claude or Gemini to authorize.</div>';
+          // Update Agent Banner
+          const dot = document.getElementById('agent-dot');
+          const title = document.getElementById('agent-title');
+          const sub = document.getElementById('agent-subtitle');
+          if (srvRes.agent && srvRes.agent.connected) {
+            dot.className = 'mt-1 sm:mt-0 w-3 h-3 rounded-full bg-[#16a34a] status-pulse shrink-0';
+            title.textContent = 'Local Agent Connected · ' + (srvRes.agent.deviceName || 'Your Machine');
+            sub.textContent = srvRes.agent.localOnly
+              ? 'Running in --local-only mode (dashboard remote sync disabled).'
+              : 'Live WebSocket tunnel active. Server changes below sync to your laptop immediately.';
           } else {
-            gEl.innerHTML = grants.map(g =>
-              '<div class="p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">'
-              + '<div class="space-y-1"><div class="text-sm font-medium text-[#1c1b18]">' + g.clientName + '</div>'
-              + '<div class="text-xs font-mono text-[#78756e] break-all">' + (g.resource || 'All MCP servers') + ' · scope: ' + g.scope + '</div></div>'
-              + '<button onclick="revokeOAuthGrant(\\'' + g.id + '\\')" class="text-xs font-medium text-[#dc2626] hover:bg-[#fef2f2] border border-[#fecaca] px-3.5 py-1.5 rounded-lg shrink-0">Revoke Access</button>'
+            dot.className = 'mt-1 sm:mt-0 w-3 h-3 rounded-full bg-[#d6d3cd] shrink-0';
+            title.textContent = 'Local Agent Offline';
+            sub.innerHTML = 'Run <code class="bg-[#f4f2ee] px-1.5 py-0.5 rounded">npx slipport up</code> on your computer to bring your MCP servers online.';
+          }
+
+          // Render Servers
+          cachedServers = srvRes.servers || [];
+          const managedCount = cachedServers.filter(s => !s.localOnly).length;
+          const quotaEl = document.getElementById('server-quota-pill');
+          if (quotaEl) quotaEl.textContent = managedCount + ' / ' + MAX_TUNNELS;
+          const addBtn = document.getElementById('add-server-btn');
+          if (addBtn) {
+            const atLimit = managedCount >= MAX_TUNNELS;
+            addBtn.disabled = atLimit;
+            addBtn.title = atLimit ? 'Free Beta limit reached (' + MAX_TUNNELS + ' servers)' : '';
+            addBtn.classList.toggle('opacity-50', atLimit);
+            addBtn.classList.toggle('cursor-not-allowed', atLimit);
+          }
+
+          const sEl = document.getElementById('servers-list');
+          if (!cachedServers.length) {
+            sEl.innerHTML = '<div class="p-12 text-center space-y-4">'
+              + '<div class="text-sm font-medium text-[#1c1b18]">No MCP servers configured yet</div>'
+              + '<p class="text-xs text-[#62605b] max-w-md mx-auto leading-relaxed">Add Blender, Filesystem, PostgreSQL, or any custom stdio command. It syncs to your laptop automatically once <code class="bg-[#f4f2ee] px-1 py-0.5 rounded">npx slipport up</code> is running.</p>'
+              + '<div><button type="button" onclick="openServerModal()" class="btn-primary text-xs font-medium px-4 py-2.5 rounded-xl">+ Add your first MCP Server</button></div>'
+              + '</div>';
+          } else {
+            sEl.innerHTML = cachedServers.map(s => {
+              const statusHtml = !s.enabled
+                ? '<span class="inline-flex items-center gap-1.5 text-xs font-medium text-[#a16207] bg-[#fefce8] border border-[#fef08a] px-2.5 py-0.5 rounded-full"><span class="w-1.5 h-1.5 rounded-full bg-[#eab308]"></span>Paused</span>'
+                : s.runtimeStatus === 'error'
+                  ? '<span class="inline-flex items-center gap-1.5 text-xs font-medium text-[#b91c1c] bg-[#fef2f2] border border-[#fecaca] px-2.5 py-0.5 rounded-full"><span class="w-1.5 h-1.5 rounded-full bg-[#dc2626]"></span>Error</span>'
+                  : s.online
+                    ? '<span class="inline-flex items-center gap-1.5 text-xs font-medium text-[#15803d] bg-[#f0fdf4] border border-[#bbf7d0] px-2.5 py-0.5 rounded-full"><span class="w-1.5 h-1.5 rounded-full bg-[#16a34a]"></span>Online</span>'
+                    : '<span class="inline-flex items-center gap-1.5 text-xs font-medium text-[#62605b] bg-[#f4f2ee] border border-[#e6e4df] px-2.5 py-0.5 rounded-full"><span class="w-1.5 h-1.5 rounded-full bg-[#a8a49c]"></span>Offline</span>';
+              const envBadge = s.envKeys && s.envKeys.length
+                ? '<span title="' + esc(s.envKeys.join(', ')) + '" class="inline-flex items-center text-[11px] font-mono text-[#474540] bg-[#f4f2ee] border border-[#e6e4df] px-2 py-0.5 rounded-full">' + s.envKeys.length + ' env</span>'
+                : '';
+              const errorHtml = s.lastError
+                ? '<div class="mt-2 text-xs font-mono text-[#b91c1c] bg-[#fef2f2] border border-[#fecaca] rounded-lg px-3 py-2 break-all">' + esc(s.lastError) + '</div>'
+                : '';
+
+              const cmdStr = [s.command, ...(s.args || [])].join(' ');
+              const actionsHtml = s.localOnly
+                ? '<span class="text-xs text-[#8a8780] px-2">Local CLI</span>'
+                : '<button type="button" data-toggle-id="' + esc(s.id) + '" data-toggle-next="' + String(!s.enabled) + '" class="btn-secondary text-xs font-medium px-3 py-1.5 rounded-lg">' + (s.enabled ? 'Pause' : 'Enable') + '</button>'
+                  + '<button type="button" data-edit-id="' + esc(s.id) + '" class="btn-secondary text-xs font-medium px-3 py-1.5 rounded-lg">Edit</button>'
+                  + '<button type="button" data-del-id="' + esc(s.id) + '" data-del-slug="' + esc(s.slug) + '" class="text-xs font-medium text-[#dc2626] hover:bg-[#fef2f2] px-2.5 py-1.5 rounded-lg transition">Delete</button>';
+
+              return '<div class="p-6 sm:p-7 flex flex-col lg:flex-row lg:items-center justify-between gap-5 hover:bg-[#fcfbf9] transition">'
+                + '<div class="space-y-2 min-w-0">'
+                + '<div class="flex flex-wrap items-center gap-2.5">'
+                + '<span class="text-base font-semibold text-[#1c1b18]">' + esc(s.displayName) + '</span>'
+                + statusHtml
+                + envBadge
+                + '</div>'
+                + '<div class="flex flex-wrap items-center gap-2 text-xs">'
+                + '<code class="text-[#2563eb] bg-[#eff4ff] border border-[#dbeafe] px-2.5 py-1 rounded-lg break-all">' + esc(s.url) + '</code>'
+                + '<code class="text-[#62605b] bg-[#f4f2ee] px-2.5 py-1 rounded-lg break-all">' + esc(cmdStr) + '</code>'
+                + '</div>'
+                + errorHtml
+                + '</div>'
+                + '<div class="flex flex-wrap items-center gap-2 shrink-0">'
+                + '<button type="button" data-copy-url="' + esc(s.url) + '" class="btn-accent text-xs font-medium px-3.5 py-1.5 rounded-lg">Copy URL</button>'
+                + '<button type="button" data-copy-json="' + esc(s.slug) + '" title="Copy Cursor/JSON config snippet" class="btn-secondary text-xs font-medium px-3 py-1.5 rounded-lg">JSON</button>'
+                + actionsHtml
+                + '</div></div>';
+            }).join('');
+          }
+
+          // Render Tokens
+          const tokens = tokRes.tokens || [];
+          const tEl = document.getElementById('tokens-list');
+          if (!tokens.length) {
+            tEl.innerHTML = '<div class="p-10 text-center space-y-3">'
+              + '<div class="text-sm font-medium text-[#1c1b18]">No static tokens created yet</div>'
+              + '<p class="text-xs text-[#62605b] max-w-md mx-auto">Generate a Bearer token if you connect Cursor, n8n, or custom HTTP scripts instead of OAuth 2.1.</p>'
+              + '</div>';
+          } else {
+            tEl.innerHTML = tokens.map(tok =>
+              '<div class="p-6 flex items-center justify-between gap-4">'
+              + '<div class="space-y-1 min-w-0"><div class="text-sm font-medium text-[#1c1b18] truncate">' + esc(tok.name) + '</div>'
+              + '<div class="text-xs font-mono text-[#78756e]">' + esc(tok.tokenPrefix) + '… · scope: ' + esc(tok.allowedSlug) + '</div></div>'
+              + (tok.revokedAt
+                ? '<span class="text-xs text-[#dc2626] shrink-0">Revoked</span>'
+                : '<button type="button" data-revoke-token="' + esc(tok.id) + '" data-token-name="' + esc(tok.name) + '" class="text-xs font-medium text-[#dc2626] hover:bg-[#fef2f2] border border-[#fecaca] px-3 py-1.5 rounded-lg shrink-0 transition">Revoke</button>')
               + '</div>'
             ).join('');
           }
-        }
 
-        // Render OAuth Clients
-        const clients = oaRes.clients || [];
-        const oEl = document.getElementById('oauth-list');
-        if (!clients.length) {
-          oEl.innerHTML = '<div class="p-10 text-center text-sm text-[#78756e]">No manual OAuth clients created. Claude &amp; Gemini register dynamically automatically.</div>';
-        } else {
-          oEl.innerHTML = clients.map(c =>
-            '<div class="p-6 space-y-1.5"><div class="text-sm font-medium text-[#1c1b18]">' + c.clientName + '</div>'
-            + '<div class="text-xs font-mono text-[#62605b] break-all">Client ID: ' + c.clientId + '</div></div>'
-          ).join('');
+          // Render Active OAuth Grants
+          const grants = grRes.grants || [];
+          const gEl = document.getElementById('oauth-grants-list');
+          if (gEl) {
+            if (!grants.length) {
+              gEl.innerHTML = '<div class="p-8 text-center text-sm text-[#78756e]">No AI clients connected via OAuth 2.1 yet. Paste an MCP URL into Claude or Gemini to authorize.</div>';
+            } else {
+              gEl.innerHTML = grants.map(g =>
+                '<div class="p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">'
+                + '<div class="space-y-1 min-w-0"><div class="text-sm font-medium text-[#1c1b18]">' + esc(g.clientName) + '</div>'
+                + '<div class="text-xs font-mono text-[#78756e] break-all">' + esc(g.resource || 'All MCP servers') + ' · scope: ' + esc(g.scope) + '</div></div>'
+                + '<button type="button" data-revoke-grant="' + esc(g.id) + '" data-grant-name="' + esc(g.clientName) + '" class="text-xs font-medium text-[#dc2626] hover:bg-[#fef2f2] border border-[#fecaca] px-3.5 py-1.5 rounded-lg shrink-0 transition">Revoke Access</button>'
+                + '</div>'
+              ).join('');
+            }
+          }
+
+          // Render OAuth Clients
+          const clients = oaRes.clients || [];
+          const oEl = document.getElementById('oauth-list');
+          if (!clients.length) {
+            oEl.innerHTML = '<div class="p-10 text-center text-sm text-[#78756e]">No manual OAuth clients created. Claude &amp; Gemini register dynamically automatically.</div>';
+          } else {
+            oEl.innerHTML = clients.map(c =>
+              '<div class="p-6 space-y-1.5"><div class="text-sm font-medium text-[#1c1b18]">' + esc(c.clientName) + '</div>'
+              + '<div class="text-xs font-mono text-[#62605b] break-all">Client ID: ' + esc(c.clientId) + '</div></div>'
+            ).join('');
+          }
+        } catch {
+          // ignore transient poll error
         }
       }
 
+      if (window.location.hash) {
+        switchTab(window.location.hash.slice(1), true);
+      }
+      window.addEventListener('hashchange', () => {
+        if (window.location.hash) switchTab(window.location.hash.slice(1), true);
+      });
+
       loadAll();
-      setInterval(loadAll, 8000);
+      setInterval(() => {
+        if (!document.hidden) loadAll();
+      }, 8000);
     </script>`
   );
 }
@@ -1575,6 +2175,15 @@ export function renderAdminPage(opts: {
     <script>
       let allUsers = [];
 
+      function esc(v) {
+        return String(v == null ? '' : v)
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;')
+          .replace(/'/g, '&#39;');
+      }
+
       function showToast(msg) {
         const el = document.getElementById('toast');
         el.textContent = msg;
@@ -1608,15 +2217,15 @@ export function renderAdminPage(opts: {
             : '';
           const delBtn = u.isAdmin
             ? ''
-            : '<button onclick="deleteUser(\\'' + u.id + '\\', \\'' + u.email + '\\')" class="text-xs font-medium text-[#dc2626] hover:bg-[#fef2f2] border border-[#fecaca] px-3 py-1.5 rounded-lg">Delete User</button>';
+            : '<button type="button" data-del-user="' + esc(u.id) + '" data-del-email="' + esc(u.email) + '" class="text-xs font-medium text-[#dc2626] hover:bg-[#fef2f2] border border-[#fecaca] px-3 py-1.5 rounded-lg transition">Delete User</button>';
 
           return '<div class="p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4 hover:bg-[#fcfbf9]">'
             + '<div class="space-y-1.5">'
             + '<div class="flex flex-wrap items-center gap-2.5">'
-            + '<span class="text-sm font-semibold text-[#1c1b18]">' + u.name + '</span>'
+            + '<span class="text-sm font-semibold text-[#1c1b18]">' + esc(u.name) + '</span>'
             + onlineBadge + adminBadge
             + '</div>'
-            + '<div class="text-xs text-[#62605b]">' + u.email + ' · <span class="font-mono">' + u.serversCount + ' servers</span> · <span class="font-mono">' + u.activeOAuthCount + ' OAuth</span> · <span class="font-mono">' + u.apiTokensCount + ' tokens</span></div>'
+            + '<div class="text-xs text-[#62605b]">' + esc(u.email) + ' · <span class="font-mono">' + Number(u.serversCount) + ' servers</span> · <span class="font-mono">' + Number(u.activeOAuthCount) + ' OAuth</span> · <span class="font-mono">' + Number(u.apiTokensCount) + ' tokens</span></div>'
             + '</div>'
             + '<div class="flex items-center gap-3 shrink-0">' + delBtn + '</div>'
             + '</div>';
@@ -1625,7 +2234,7 @@ export function renderAdminPage(opts: {
 
       async function disconnectAgent(userId, email) {
         if (!confirm('Force disconnect CLI agent for ' + email + '?')) return;
-        const res = await fetch('/api/admin/sessions/' + userId + '/disconnect', { method: 'POST' });
+        const res = await fetch('/api/admin/sessions/' + encodeURIComponent(userId) + '/disconnect', { method: 'POST' });
         if (res.ok) {
           showToast('Agent disconnected');
           loadAdmin();
@@ -1634,12 +2243,22 @@ export function renderAdminPage(opts: {
 
       async function deleteUser(userId, email) {
         if (!confirm('Permanently delete user ' + email + ' and all their configs/tokens?')) return;
-        const res = await fetch('/api/admin/users/' + userId, { method: 'DELETE' });
+        const res = await fetch('/api/admin/users/' + encodeURIComponent(userId), { method: 'DELETE' });
         if (res.ok) {
           showToast('User deleted');
           loadAdmin();
         }
       }
+
+      document.getElementById('admin-users').addEventListener('click', (e) => {
+        const btn = e.target.closest('[data-del-user]');
+        if (btn) deleteUser(btn.getAttribute('data-del-user'), btn.getAttribute('data-del-email'));
+      });
+
+      document.getElementById('admin-sessions').addEventListener('click', (e) => {
+        const btn = e.target.closest('[data-disc-user]');
+        if (btn) disconnectAgent(btn.getAttribute('data-disc-user'), btn.getAttribute('data-disc-email'));
+      });
 
       async function loadAdmin() {
         const res = await fetch('/api/admin/overview');
@@ -1659,19 +2278,19 @@ export function renderAdminPage(opts: {
           sEl.innerHTML = data.sessions.map(s => {
             const tags = s.servers.map(srv =>
               srv.status === 'error'
-                ? '<span class="text-xs font-mono text-[#b91c1c] bg-[#fef2f2] border border-[#fecaca] px-2.5 py-1 rounded-lg">' + srv.slug + ' (error)</span>'
-                : '<span class="text-xs font-mono text-[#15803d] bg-[#f0fdf4] border border-[#bbf7d0] px-2.5 py-1 rounded-lg">/' + srv.slug + '/mcp</span>'
+                ? '<span class="text-xs font-mono text-[#b91c1c] bg-[#fef2f2] border border-[#fecaca] px-2.5 py-1 rounded-lg">' + esc(srv.slug) + ' (error)</span>'
+                : '<span class="text-xs font-mono text-[#15803d] bg-[#f0fdf4] border border-[#bbf7d0] px-2.5 py-1 rounded-lg">/' + esc(srv.slug) + '/mcp</span>'
             ).join(' ');
             return '<div class="p-6 flex flex-col lg:flex-row lg:items-center justify-between gap-4">'
               + '<div class="space-y-2">'
               + '<div class="flex flex-wrap items-center gap-2.5">'
               + '<span class="w-2.5 h-2.5 rounded-full bg-[#16a34a]"></span>'
-              + '<span class="text-sm font-semibold">' + s.userEmail + '</span>'
-              + '<span class="text-xs text-[#62605b]">(' + s.deviceName + ')</span>'
+              + '<span class="text-sm font-semibold">' + esc(s.userEmail) + '</span>'
+              + '<span class="text-xs text-[#62605b]">(' + esc(s.deviceName) + ')</span>'
               + '</div>'
               + '<div class="flex flex-wrap gap-2">' + (tags || '<span class="text-xs text-[#8a8780]">No active servers</span>') + '</div>'
               + '</div>'
-              + '<button onclick="disconnectAgent(\\'' + s.userId + '\\', \\'' + s.userEmail + '\\')" class="text-xs font-medium text-[#dc2626] hover:bg-[#fef2f2] border border-[#fecaca] px-3.5 py-2 rounded-lg shrink-0">Disconnect Agent</button>'
+              + '<button type="button" data-disc-user="' + esc(s.userId) + '" data-disc-email="' + esc(s.userEmail) + '" class="text-xs font-medium text-[#dc2626] hover:bg-[#fef2f2] border border-[#fecaca] px-3.5 py-2 rounded-lg shrink-0 transition">Disconnect Agent</button>'
               + '</div>';
           }).join('');
         }
@@ -1681,7 +2300,9 @@ export function renderAdminPage(opts: {
       }
 
       loadAdmin();
-      setInterval(loadAdmin, 10000);
+      setInterval(() => {
+        if (!document.hidden) loadAdmin();
+      }, 10000);
     </script>`
   );
 }
@@ -2018,10 +2639,28 @@ export function renderDocsPage(opts: {
       async function copyDocCode(id, btn) {
         const el = document.getElementById(id);
         if (!el) return;
-        await navigator.clipboard.writeText(el.textContent || '');
+        const text = el.textContent || '';
         const prev = btn.textContent;
-        btn.textContent = 'Copied ✓';
-        setTimeout(() => { btn.textContent = prev; }, 1600);
+        const done = () => {
+          btn.textContent = 'Copied ✓';
+          setTimeout(() => { btn.textContent = prev; }, 1600);
+        };
+        try {
+          if (navigator.clipboard && navigator.clipboard.writeText) {
+            await navigator.clipboard.writeText(text);
+            done();
+            return;
+          }
+        } catch {
+          // fallback below
+        }
+        const ta = document.createElement('textarea');
+        ta.value = text;
+        ta.style.position = 'fixed';
+        ta.style.opacity = '0';
+        document.body.appendChild(ta);
+        ta.select();
+        try { document.execCommand('copy'); done(); } finally { document.body.removeChild(ta); }
       }
     </script>`
   );
