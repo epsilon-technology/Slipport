@@ -980,11 +980,25 @@ export function renderDashboardPage(opts: {
                 <h1 class="text-2xl font-semibold tracking-tight">MCP Servers</h1>
                 <span id="server-quota-pill" class="text-xs font-mono text-[#62605b] bg-[#f4f2ee] border border-[#e6e4df] px-2.5 py-0.5 rounded-full">0 / ${maxTunnels}</span>
               </div>
-              <p class="text-sm text-[#62605b] mt-1.5">Add and manage local stdio MCP servers here. Changes automatically sync to your connected laptop.</p>
+              <p class="text-sm text-[#62605b] mt-1.5">Add and manage local stdio or HTTP/SSE MCP servers here. Changes automatically sync to your connected agents.</p>
             </div>
             <button type="button" id="add-server-btn" onclick="openServerModal()" class="btn-primary text-sm font-medium px-5 py-3 rounded-xl shrink-0">
               + Add MCP Server
             </button>
+          </div>
+
+          <div class="card p-4 sm:p-5 bg-[#f8fafc] border-[#dbeafe] flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div class="space-y-1 min-w-0">
+              <div class="flex items-center gap-2">
+                <span class="text-xs font-semibold uppercase tracking-wider text-[#2563eb]">Unified MCP Router</span>
+                <span class="text-[11px] px-2 py-0.5 rounded-full bg-[#dbeafe] text-[#1d4ed8] font-medium">Recommended for Gemini</span>
+              </div>
+              <p class="text-xs text-[#62605b]">Access all online servers through one endpoint with on-demand tool routing (<code class="bg-white px-1 py-0.5 rounded border border-[#e6e4df]">slipport_list_servers</code>, <code class="bg-white px-1 py-0.5 rounded border border-[#e6e4df]">slipport_search_tools</code>, <code class="bg-white px-1 py-0.5 rounded border border-[#e6e4df]">slipport_execute_tool</code>).</p>
+            </div>
+            <div class="flex items-center gap-2 bg-white border border-[#e6e4df] rounded-xl px-3 py-2 shrink-0">
+              <code class="text-xs font-mono text-[#1c1b18] select-all">${escapeHtml(opts.publicUrl.replace(/\/+$/, ""))}/mcp</code>
+              <button type="button" onclick="copyText('${escapeHtml(opts.publicUrl.replace(/\/+$/, ""))}/mcp', 'Copied Unified MCP Router URL', this)" class="btn-secondary text-xs font-medium px-2.5 py-1 rounded-lg shrink-0">Copy</button>
+            </div>
           </div>
 
           <div class="card overflow-hidden">
@@ -1117,7 +1131,7 @@ export function renderDashboardPage(opts: {
         <div class="flex items-start justify-between gap-4 px-6 sm:px-8 py-5 border-b border-[#eceae5] shrink-0">
           <div>
             <h2 id="server-modal-title" class="text-lg sm:text-xl font-semibold tracking-tight text-[#1c1b18]">Add MCP Server</h2>
-            <p id="server-modal-subtitle" class="text-xs text-[#62605b] mt-0.5">Configure a local stdio MCP process and sync it live to your CLI.</p>
+            <p id="server-modal-subtitle" class="text-xs text-[#62605b] mt-0.5">Configure a local stdio process or HTTP/SSE MCP endpoint and sync it live to your CLI.</p>
           </div>
           <button type="button" onclick="closeModal('server-modal')" aria-label="Close modal" class="text-[#78756e] hover:text-[#1c1b18] hover:bg-[#f4f2ee] text-xl leading-none w-8 h-8 rounded-lg flex items-center justify-center transition">×</button>
         </div>
@@ -1126,15 +1140,26 @@ export function renderDashboardPage(opts: {
         <form id="server-form" onsubmit="submitServerForm(event)" class="flex flex-col flex-1 min-h-0">
           <div class="flex-1 overflow-y-auto px-6 sm:px-8 py-6 space-y-5">
             <input type="hidden" id="srv-id" />
+            <input type="hidden" id="srv-transport" value="stdio" />
 
             <!-- Quick Presets (Add mode only) -->
             <div id="srv-presets-wrap" class="space-y-2">
               <div class="text-xs font-medium text-[#62605b]">Quick presets</div>
               <div class="flex flex-wrap gap-2">
+                <button type="button" data-preset="http" onclick="applyPreset('http')" class="preset-btn btn-secondary text-xs font-medium px-3 py-1.5 rounded-lg">Local HTTP</button>
                 <button type="button" data-preset="blender" onclick="applyPreset('blender')" class="preset-btn btn-secondary text-xs font-medium px-3 py-1.5 rounded-lg">Blender</button>
                 <button type="button" data-preset="filesystem" onclick="applyPreset('filesystem')" class="preset-btn btn-secondary text-xs font-medium px-3 py-1.5 rounded-lg">Filesystem</button>
                 <button type="button" data-preset="postgres" onclick="applyPreset('postgres')" class="preset-btn btn-secondary text-xs font-medium px-3 py-1.5 rounded-lg">PostgreSQL</button>
                 <button type="button" data-preset="github" onclick="applyPreset('github')" class="preset-btn btn-secondary text-xs font-medium px-3 py-1.5 rounded-lg">GitHub</button>
+              </div>
+            </div>
+
+            <!-- Transport Mode -->
+            <div>
+              <div class="text-xs font-medium text-[#474540] mb-1.5">Local Server Transport</div>
+              <div class="grid grid-cols-2 gap-2 p-1 bg-[#f4f2ee] border border-[#e6e4df] rounded-xl">
+                <button type="button" id="trn-btn-stdio" onclick="setTransport('stdio')" class="text-xs font-medium py-2 px-3 rounded-lg bg-white text-[#1c1b18] shadow-sm transition">Local Process (stdio)</button>
+                <button type="button" id="trn-btn-http" onclick="setTransport('http')" class="text-xs font-medium py-2 px-3 rounded-lg text-[#62605b] hover:text-[#1c1b18] transition">Local HTTP / SSE</button>
               </div>
             </div>
 
@@ -1151,55 +1176,94 @@ export function renderDashboardPage(opts: {
               </div>
             </div>
 
-            <!-- Executable Command -->
-            <div>
-              <div class="flex flex-wrap items-center justify-between gap-2 mb-1.5">
-                <label for="srv-command" class="block text-xs font-medium text-[#474540]">Command</label>
-                <div class="flex items-center gap-1.5">
-                  <span class="text-[11px] text-[#8a8780]">Quick:</span>
-                  <button type="button" onclick="setCommand('npx')" class="text-[11px] font-mono text-[#474540] bg-[#f4f2ee] hover:bg-[#e8e5de] px-2 py-0.5 rounded-md transition">npx</button>
-                  <button type="button" onclick="setCommand('uvx')" class="text-[11px] font-mono text-[#474540] bg-[#f4f2ee] hover:bg-[#e8e5de] px-2 py-0.5 rounded-md transition">uvx</button>
-                  <button type="button" onclick="setCommand('node')" class="text-[11px] font-mono text-[#474540] bg-[#f4f2ee] hover:bg-[#e8e5de] px-2 py-0.5 rounded-md transition">node</button>
-                  <button type="button" onclick="setCommand('python3')" class="text-[11px] font-mono text-[#474540] bg-[#f4f2ee] hover:bg-[#e8e5de] px-2 py-0.5 rounded-md transition">python3</button>
+            <!-- STDIO FIELDS -->
+            <div id="srv-stdio-fields" class="space-y-5">
+              <!-- Executable Command -->
+              <div>
+                <div class="flex flex-wrap items-center justify-between gap-2 mb-1.5">
+                  <label for="srv-command" class="block text-xs font-medium text-[#474540]">Command</label>
+                  <div class="flex items-center gap-1.5">
+                    <span class="text-[11px] text-[#8a8780]">Quick:</span>
+                    <button type="button" onclick="setCommand('npx')" class="text-[11px] font-mono text-[#474540] bg-[#f4f2ee] hover:bg-[#e8e5de] px-2 py-0.5 rounded-md transition">npx</button>
+                    <button type="button" onclick="setCommand('uvx')" class="text-[11px] font-mono text-[#474540] bg-[#f4f2ee] hover:bg-[#e8e5de] px-2 py-0.5 rounded-md transition">uvx</button>
+                    <button type="button" onclick="setCommand('node')" class="text-[11px] font-mono text-[#474540] bg-[#f4f2ee] hover:bg-[#e8e5de] px-2 py-0.5 rounded-md transition">node</button>
+                    <button type="button" onclick="setCommand('python3')" class="text-[11px] font-mono text-[#474540] bg-[#f4f2ee] hover:bg-[#e8e5de] px-2 py-0.5 rounded-md transition">python3</button>
+                  </div>
+                </div>
+                <input id="srv-command" required placeholder="uvx or npx or /path/to/binary" oninput="updateServerPreview()" class="w-full bg-[#f8f7f4] border border-[#dcdad4] rounded-xl px-3.5 py-2.5 text-sm font-mono focus:outline-none focus:bg-white focus:border-[#2563eb]" />
+              </div>
+
+              <!-- Full-Width Auto-Growing Arguments -->
+              <div>
+                <div class="flex items-center justify-between gap-2 mb-1.5">
+                  <label for="srv-args" class="block text-xs font-medium text-[#474540]">Arguments</label>
+                  <span id="srv-args-count" class="text-[11px] font-mono text-[#78756e]">0 args</span>
+                </div>
+                <textarea id="srv-args" rows="2" placeholder="-y&#10;@modelcontextprotocol/server-filesystem&#10;&quot;/Users/you/My Folder&quot;" oninput="onArgsInput()" class="auto-grow w-full bg-[#f8f7f4] border border-[#dcdad4] rounded-xl px-3.5 py-2.5 text-xs sm:text-sm font-mono leading-relaxed focus:outline-none focus:bg-white focus:border-[#2563eb]"></textarea>
+                <div class="mt-1.5 flex flex-wrap items-center justify-between gap-2 text-[11px] text-[#78756e]">
+                  <span>One per line or space-separated · wrap paths with spaces in <code class="bg-[#f4f2ee] px-1 rounded">&quot;...&quot;</code></span>
+                </div>
+                <div id="srv-cmd-preview" class="mt-2.5 bg-[#f8f7f4] border border-[#e6e4df] rounded-xl p-3 space-y-1.5">
+                  <div class="text-[10px] font-semibold uppercase tracking-wider text-[#8a8780]">Parsed execution preview</div>
+                  <div id="srv-cmd-tokens" class="flex flex-wrap items-center gap-1.5 text-xs font-mono"></div>
                 </div>
               </div>
-              <input id="srv-command" required placeholder="uvx or npx or /path/to/binary" oninput="updateServerPreview()" class="w-full bg-[#f8f7f4] border border-[#dcdad4] rounded-xl px-3.5 py-2.5 text-sm font-mono focus:outline-none focus:bg-white focus:border-[#2563eb]" />
-            </div>
 
-            <!-- Full-Width Auto-Growing Arguments -->
-            <div>
-              <div class="flex items-center justify-between gap-2 mb-1.5">
-                <label for="srv-args" class="block text-xs font-medium text-[#474540]">Arguments</label>
-                <span id="srv-args-count" class="text-[11px] font-mono text-[#78756e]">0 args</span>
-              </div>
-              <textarea id="srv-args" rows="2" placeholder="-y&#10;@modelcontextprotocol/server-filesystem&#10;&quot;/Users/you/My Folder&quot;" oninput="onArgsInput()" class="auto-grow w-full bg-[#f8f7f4] border border-[#dcdad4] rounded-xl px-3.5 py-2.5 text-xs sm:text-sm font-mono leading-relaxed focus:outline-none focus:bg-white focus:border-[#2563eb]"></textarea>
-              <div class="mt-1.5 flex flex-wrap items-center justify-between gap-2 text-[11px] text-[#78756e]">
-                <span>One per line or space-separated · wrap paths with spaces in <code class="bg-[#f4f2ee] px-1 rounded">&quot;...&quot;</code></span>
-              </div>
-              <div id="srv-cmd-preview" class="mt-2.5 bg-[#f8f7f4] border border-[#e6e4df] rounded-xl p-3 space-y-1.5">
-                <div class="text-[10px] font-semibold uppercase tracking-wider text-[#8a8780]">Parsed execution preview</div>
-                <div id="srv-cmd-tokens" class="flex flex-wrap items-center gap-1.5 text-xs font-mono"></div>
-              </div>
-            </div>
-
-            <!-- Environment Variables (Saved Encrypted Keys + Auto-Growing Input) -->
-            <div class="space-y-2.5">
-              <div class="flex items-center justify-between gap-2">
-                <label for="srv-env" class="block text-xs font-medium text-[#474540]">Environment Variables <span class="text-[#8a8780] font-normal">(optional)</span></label>
-                <span id="srv-env-count" class="text-[11px] font-mono text-[#78756e]">0 new</span>
-              </div>
-
-              <div id="srv-env-saved" class="hidden rounded-xl bg-[#f8f7f4] border border-[#e6e4df] p-3.5 space-y-2">
+              <!-- Environment Variables (Saved Encrypted Keys + Auto-Growing Input) -->
+              <div class="space-y-2.5">
                 <div class="flex items-center justify-between gap-2">
-                  <span class="text-[11px] font-semibold text-[#474540]">Saved encrypted variables</span>
-                  <span class="text-[11px] text-[#78756e]">Kept automatically unless removed or overridden below</span>
+                  <label for="srv-env" class="block text-xs font-medium text-[#474540]">Environment Variables <span class="text-[#8a8780] font-normal">(optional)</span></label>
+                  <span id="srv-env-count" class="text-[11px] font-mono text-[#78756e]">0 new</span>
                 </div>
-                <div id="srv-env-saved-list" class="flex flex-wrap gap-2"></div>
+
+                <div id="srv-env-saved" class="hidden rounded-xl bg-[#f8f7f4] border border-[#e6e4df] p-3.5 space-y-2">
+                  <div class="flex items-center justify-between gap-2">
+                    <span class="text-[11px] font-semibold text-[#474540]">Saved encrypted variables</span>
+                    <span class="text-[11px] text-[#78756e]">Kept automatically unless removed or overridden below</span>
+                  </div>
+                  <div id="srv-env-saved-list" class="flex flex-wrap gap-2"></div>
+                </div>
+
+                <textarea id="srv-env" rows="3" placeholder="GITHUB_PERSONAL_ACCESS_TOKEN=ghp_...&#10;NODE_ENV=production" oninput="onEnvInput()" class="auto-grow w-full bg-[#f8f7f4] border border-[#dcdad4] rounded-xl px-3.5 py-2.5 text-xs font-mono leading-relaxed focus:outline-none focus:bg-white focus:border-[#2563eb]"></textarea>
+                <div id="srv-env-hint" class="text-[11px] text-[#78756e]">One <code class="bg-[#f4f2ee] px-1 rounded">KEY=VALUE</code> per line · lines starting with <code class="bg-[#f4f2ee] px-1 rounded">#</code> are ignored.</div>
+                <div id="srv-env-warn" class="hidden text-[11px] text-[#b45309] bg-[#fffbeb] border border-[#fde68a] rounded-lg px-3 py-2"></div>
+              </div>
+            </div>
+
+            <!-- HTTP / SSE FIELDS -->
+            <div id="srv-http-fields" class="hidden space-y-5">
+              <div>
+                <div class="flex flex-wrap items-center justify-between gap-2 mb-1.5">
+                  <label for="srv-target-url" class="block text-xs font-medium text-[#474540]">Local HTTP MCP URL</label>
+                  <div class="flex items-center gap-1.5">
+                    <span class="text-[11px] text-[#8a8780]">Examples:</span>
+                    <button type="button" onclick="setTargetUrl('http://localhost:8000/mcp')" class="text-[11px] font-mono text-[#474540] bg-[#f4f2ee] hover:bg-[#e8e5de] px-2 py-0.5 rounded-md transition">:8000/mcp</button>
+                    <button type="button" onclick="setTargetUrl('http://localhost:3001/mcp')" class="text-[11px] font-mono text-[#474540] bg-[#f4f2ee] hover:bg-[#e8e5de] px-2 py-0.5 rounded-md transition">:3001/mcp</button>
+                    <button type="button" onclick="setTargetUrl('http://localhost:8000/sse')" class="text-[11px] font-mono text-[#474540] bg-[#f4f2ee] hover:bg-[#e8e5de] px-2 py-0.5 rounded-md transition">:8000/sse</button>
+                  </div>
+                </div>
+                <input id="srv-target-url" type="url" placeholder="http://localhost:8000/mcp" class="w-full bg-[#f8f7f4] border border-[#dcdad4] rounded-xl px-3.5 py-2.5 text-sm font-mono focus:outline-none focus:bg-white focus:border-[#2563eb]" />
+                <div class="mt-1.5 text-[11px] text-[#78756e]">Supports both <strong>Streamable HTTP</strong> (<code class="bg-[#f4f2ee] px-1 rounded">/mcp</code>) and legacy <strong>HTTP+SSE</strong> (<code class="bg-[#f4f2ee] px-1 rounded">/sse</code>) automatically.</div>
               </div>
 
-              <textarea id="srv-env" rows="3" placeholder="GITHUB_PERSONAL_ACCESS_TOKEN=ghp_...&#10;NODE_ENV=production" oninput="onEnvInput()" class="auto-grow w-full bg-[#f8f7f4] border border-[#dcdad4] rounded-xl px-3.5 py-2.5 text-xs font-mono leading-relaxed focus:outline-none focus:bg-white focus:border-[#2563eb]"></textarea>
-              <div id="srv-env-hint" class="text-[11px] text-[#78756e]">One <code class="bg-[#f4f2ee] px-1 rounded">KEY=VALUE</code> per line · lines starting with <code class="bg-[#f4f2ee] px-1 rounded">#</code> are ignored.</div>
-              <div id="srv-env-warn" class="hidden text-[11px] text-[#b45309] bg-[#fffbeb] border border-[#fde68a] rounded-lg px-3 py-2"></div>
+              <div class="space-y-2.5">
+                <div class="flex items-center justify-between gap-2">
+                  <label for="srv-headers" class="block text-xs font-medium text-[#474540]">Local HTTP Headers <span class="text-[#8a8780] font-normal">(optional)</span></label>
+                  <span id="srv-headers-count" class="text-[11px] font-mono text-[#78756e]">0 new</span>
+                </div>
+
+                <div id="srv-headers-saved" class="hidden rounded-xl bg-[#f8f7f4] border border-[#e6e4df] p-3.5 space-y-2">
+                  <div class="flex items-center justify-between gap-2">
+                    <span class="text-[11px] font-semibold text-[#474540]">Saved encrypted headers</span>
+                    <span class="text-[11px] text-[#78756e]">Kept automatically unless removed or overridden below</span>
+                  </div>
+                  <div id="srv-headers-saved-list" class="flex flex-wrap gap-2"></div>
+                </div>
+
+                <textarea id="srv-headers" rows="3" placeholder="Authorization: Bearer local-secret&#10;X-API-Key: dev_123" oninput="onHeadersInput()" class="auto-grow w-full bg-[#f8f7f4] border border-[#dcdad4] rounded-xl px-3.5 py-2.5 text-xs font-mono leading-relaxed focus:outline-none focus:bg-white focus:border-[#2563eb]"></textarea>
+                <div class="text-[11px] text-[#78756e]">One <code class="bg-[#f4f2ee] px-1 rounded">Header: Value</code> (or <code class="bg-[#f4f2ee] px-1 rounded">KEY=VALUE</code>) per line · encrypted at rest with AES-256-GCM.</div>
+                <div id="srv-headers-warn" class="hidden text-[11px] text-[#b45309] bg-[#fffbeb] border border-[#fde68a] rounded-lg px-3 py-2"></div>
+              </div>
             </div>
 
             <div id="srv-error" class="hidden text-xs text-[#b91c1c] bg-[#fef2f2] border border-[#fecaca] rounded-xl px-3.5 py-2.5"></div>
@@ -1284,15 +1348,19 @@ export function renderDashboardPage(opts: {
       const MAX_TUNNELS = ${Number(maxTunnels)};
       let cachedServers = [];
       let slugManuallyEdited = false;
+      let currentTransport = 'stdio';
       let initialEnvKeys = [];
       let keptEnvKeys = [];
+      let initialHeaderKeys = [];
+      let keptHeaderKeys = [];
       let pendingConfirmAction = null;
 
       const PRESETS = {
-        blender: { slug: 'blender', name: 'Blender Local', command: 'uvx', args: 'blender-mcp', env: '', focus: 'srv-name' },
-        filesystem: { slug: 'filesystem', name: 'Local Filesystem', command: 'npx', args: '-y\\n@modelcontextprotocol/server-filesystem\\n.', env: '', focus: 'srv-args' },
-        postgres: { slug: 'postgres', name: 'PostgreSQL Local', command: 'npx', args: '-y\\n@modelcontextprotocol/server-postgres\\npostgresql://localhost:5432/mydb', env: '', focus: 'srv-args' },
-        github: { slug: 'github', name: 'GitHub MCP', command: 'npx', args: '-y\\n@modelcontextprotocol/server-github', env: 'GITHUB_PERSONAL_ACCESS_TOKEN=', focus: 'srv-env' }
+        http: { transport: 'http', slug: 'local-http', name: 'Local HTTP MCP', targetUrl: 'http://localhost:8000/mcp', headers: '', focus: 'srv-target-url' },
+        blender: { transport: 'stdio', slug: 'blender', name: 'Blender Local', command: 'uvx', args: 'blender-mcp', env: '', focus: 'srv-name' },
+        filesystem: { transport: 'stdio', slug: 'filesystem', name: 'Local Filesystem', command: 'npx', args: '-y\\n@modelcontextprotocol/server-filesystem\\n.', env: '', focus: 'srv-args' },
+        postgres: { transport: 'stdio', slug: 'postgres', name: 'PostgreSQL Local', command: 'npx', args: '-y\\n@modelcontextprotocol/server-postgres\\npostgresql://localhost:5432/mydb', env: '', focus: 'srv-args' },
+        github: { transport: 'stdio', slug: 'github', name: 'GitHub MCP', command: 'npx', args: '-y\\n@modelcontextprotocol/server-github', env: 'GITHUB_PERSONAL_ACCESS_TOKEN=', focus: 'srv-env' }
       };
 
       function esc(v) {
@@ -1486,6 +1554,60 @@ export function renderDashboardPage(opts: {
         return inspectEnvLines(raw).env;
       }
 
+      function inspectHeaderLines(raw) {
+        const headers = {};
+        const invalidLines = [];
+        const lines = String(raw || '').split(/\\r?\\n/);
+        lines.forEach((line, idx) => {
+          const trimmed = line.trim();
+          if (!trimmed || trimmed.startsWith('#')) return;
+          const colonIdx = trimmed.indexOf(':');
+          const eqIdx = trimmed.indexOf('=');
+          const sep = colonIdx > 0 && (eqIdx === -1 || colonIdx < eqIdx) ? colonIdx : eqIdx;
+          if (sep <= 0) {
+            invalidLines.push(idx + 1);
+            return;
+          }
+          const key = trimmed.slice(0, sep).trim();
+          if (!key) {
+            invalidLines.push(idx + 1);
+            return;
+          }
+          headers[key] = trimmed.slice(sep + 1).trim();
+        });
+        return { headers, invalidLines };
+      }
+
+      function setTransport(mode) {
+        currentTransport = mode === 'http' ? 'http' : 'stdio';
+        document.getElementById('srv-transport').value = currentTransport;
+        const isHttp = currentTransport === 'http';
+
+        document.getElementById('srv-stdio-fields').classList.toggle('hidden', isHttp);
+        document.getElementById('srv-http-fields').classList.toggle('hidden', !isHttp);
+        document.getElementById('srv-command').required = !isHttp;
+        document.getElementById('srv-target-url').required = isHttp;
+
+        const stdioBtn = document.getElementById('trn-btn-stdio');
+        const httpBtn = document.getElementById('trn-btn-http');
+        const activeCls = 'text-xs font-medium py-2 px-3 rounded-lg bg-white text-[#1c1b18] shadow-sm transition';
+        const inactiveCls = 'text-xs font-medium py-2 px-3 rounded-lg text-[#62605b] hover:text-[#1c1b18] transition';
+        stdioBtn.className = isHttp ? inactiveCls : activeCls;
+        httpBtn.className = isHttp ? activeCls : inactiveCls;
+
+        const sub = document.getElementById('server-modal-subtitle');
+        if (sub) {
+          sub.textContent = isHttp
+            ? 'Tunnel an existing local HTTP or SSE MCP server (e.g. localhost:8000/mcp) live.'
+            : 'Configure a local stdio MCP process and sync it live to your CLI.';
+        }
+      }
+
+      function setTargetUrl(url) {
+        document.getElementById('srv-target-url').value = url;
+        document.getElementById('srv-target-url').focus();
+      }
+
       function updateUrlPreview() {
         const slug = (document.getElementById('srv-slug').value || '').trim().toLowerCase() || '<slug>';
         const cleanBase = PUBLIC_URL.replace(/\\/+$/, '');
@@ -1540,6 +1662,35 @@ export function renderDashboardPage(opts: {
         }).join('');
       }
 
+      function renderSavedHeaderChips() {
+        const wrap = document.getElementById('srv-headers-saved');
+        const list = document.getElementById('srv-headers-saved-list');
+        if (!initialHeaderKeys.length) {
+          wrap.classList.add('hidden');
+          list.innerHTML = '';
+          return;
+        }
+        wrap.classList.remove('hidden');
+        const newHeaders = inspectHeaderLines(document.getElementById('srv-headers').value).headers;
+        list.innerHTML = initialHeaderKeys.map(key => {
+          const isKept = keptHeaderKeys.includes(key);
+          const isOverridden = Object.prototype.hasOwnProperty.call(newHeaders, key);
+          if (!isKept) {
+            return '<span class="inline-flex items-center gap-1.5 text-[11px] font-mono bg-white border border-[#fecaca] text-[#991b1b] px-2.5 py-1 rounded-lg">'
+              + '<span class="line-through opacity-75">' + esc(key) + '</span>'
+              + '<button type="button" data-restore-header="' + esc(key) + '" class="font-sans text-[11px] font-medium text-[#2563eb] hover:underline ml-1">Undo</button>'
+              + '</span>';
+          }
+          return '<span class="inline-flex items-center gap-1.5 text-[11px] font-mono bg-white border border-[#dcdad4] text-[#1c1b18] px-2.5 py-1 rounded-lg">'
+            + '<span>' + esc(key) + '</span>'
+            + (isOverridden
+              ? '<span class="font-sans text-[10px] font-medium text-[#1d4ed8] bg-[#eff4ff] px-1.5 py-0.2 rounded">overridden</span>'
+              : '<span class="text-[#8a8780]">••••••</span>')
+            + '<button type="button" data-remove-header="' + esc(key) + '" aria-label="Remove ' + esc(key) + '" class="text-[#78756e] hover:text-[#dc2626] font-sans text-sm leading-none px-0.5">×</button>'
+            + '</span>';
+        }).join('');
+      }
+
       document.getElementById('srv-env-saved-list').addEventListener('click', (e) => {
         const remBtn = e.target.closest('[data-remove-env]');
         if (remBtn) {
@@ -1556,6 +1707,22 @@ export function renderDashboardPage(opts: {
         }
       });
 
+      document.getElementById('srv-headers-saved-list').addEventListener('click', (e) => {
+        const remBtn = e.target.closest('[data-remove-header]');
+        if (remBtn) {
+          const k = remBtn.getAttribute('data-remove-header');
+          keptHeaderKeys = keptHeaderKeys.filter(item => item !== k);
+          renderSavedHeaderChips();
+          return;
+        }
+        const resBtn = e.target.closest('[data-restore-header]');
+        if (resBtn) {
+          const k = resBtn.getAttribute('data-restore-header');
+          if (!keptHeaderKeys.includes(k)) keptHeaderKeys.push(k);
+          renderSavedHeaderChips();
+        }
+      });
+
       function updateEnvStatus() {
         const { env, invalidLines } = inspectEnvLines(document.getElementById('srv-env').value);
         const count = Object.keys(env).length;
@@ -1568,6 +1735,20 @@ export function renderDashboardPage(opts: {
           warn.classList.add('hidden');
         }
         renderSavedEnvChips();
+      }
+
+      function updateHeadersStatus() {
+        const { headers, invalidLines } = inspectHeaderLines(document.getElementById('srv-headers').value);
+        const count = Object.keys(headers).length;
+        document.getElementById('srv-headers-count').textContent = count + (count === 1 ? ' new header' : ' new headers');
+        const warn = document.getElementById('srv-headers-warn');
+        if (invalidLines.length) {
+          warn.textContent = 'Line ' + invalidLines.join(', ') + ' missing ":" or "=" (expected Header: Value).';
+          warn.classList.remove('hidden');
+        } else {
+          warn.classList.add('hidden');
+        }
+        renderSavedHeaderChips();
       }
 
       function onNameInput() {
@@ -1599,6 +1780,11 @@ export function renderDashboardPage(opts: {
         updateEnvStatus();
       }
 
+      function onHeadersInput() {
+        autoGrow(document.getElementById('srv-headers'), 92, 380);
+        updateHeadersStatus();
+      }
+
       function highlightPreset(activeKey) {
         document.querySelectorAll('.preset-btn').forEach(btn => {
           const isMatch = btn.dataset.preset === activeKey;
@@ -1614,14 +1800,18 @@ export function renderDashboardPage(opts: {
         if (!p) return;
         slugManuallyEdited = true;
         highlightPreset(key);
+        setTransport(p.transport || 'stdio');
         document.getElementById('srv-slug').value = p.slug;
         document.getElementById('srv-name').value = p.name;
-        document.getElementById('srv-command').value = p.command;
-        document.getElementById('srv-args').value = p.args;
-        document.getElementById('srv-env').value = p.env;
+        document.getElementById('srv-command').value = p.command || '';
+        document.getElementById('srv-args').value = p.args || '';
+        document.getElementById('srv-env').value = p.env || '';
+        document.getElementById('srv-target-url').value = p.targetUrl || '';
+        document.getElementById('srv-headers').value = p.headers || '';
         updateUrlPreview();
         onArgsInput();
         onEnvInput();
+        onHeadersInput();
         const focusEl = document.getElementById(p.focus || 'srv-args');
         if (focusEl) {
           focusEl.focus();
@@ -1636,30 +1826,35 @@ export function renderDashboardPage(opts: {
         document.getElementById('srv-error').classList.add('hidden');
         const srv = serverId ? cachedServers.find(s => s.id === serverId) : null;
         const isEdit = Boolean(srv);
+        const transport = srv && srv.transport === 'http' ? 'http' : 'stdio';
 
         document.getElementById('server-modal-title').textContent = isEdit ? 'Edit MCP Server' : 'Add MCP Server';
-        document.getElementById('server-modal-subtitle').textContent = isEdit
-          ? 'Update command, arguments, or environment variables and re-sync live.'
-          : 'Configure a local stdio MCP process and sync it live to your CLI.';
         document.getElementById('srv-presets-wrap').classList.toggle('hidden', isEdit);
         highlightPreset('');
 
         slugManuallyEdited = isEdit;
         initialEnvKeys = isEdit && Array.isArray(srv.envKeys) ? srv.envKeys.slice() : [];
         keptEnvKeys = initialEnvKeys.slice();
+        initialHeaderKeys = isEdit && Array.isArray(srv.headerKeys) ? srv.headerKeys.slice() : [];
+        keptHeaderKeys = initialHeaderKeys.slice();
 
         document.getElementById('srv-id').value = srv ? srv.id : '';
         document.getElementById('srv-slug').value = srv ? srv.slug : '';
         document.getElementById('srv-name').value = srv ? srv.displayName : '';
-        document.getElementById('srv-command').value = srv ? srv.command : '';
+        document.getElementById('srv-command').value = srv ? (srv.command || '') : '';
         document.getElementById('srv-args').value = srv ? formatArgsForInput(srv.args || []) : '';
         document.getElementById('srv-env').value = '';
+        document.getElementById('srv-target-url').value = srv ? (srv.targetUrl || '') : '';
+        document.getElementById('srv-headers').value = '';
 
+        setTransport(transport);
         document.getElementById('server-modal').classList.remove('hidden');
         updateUrlPreview();
         onArgsInput();
         onEnvInput();
-        setTimeout(() => document.getElementById(isEdit ? 'srv-args' : 'srv-name').focus(), 20);
+        onHeadersInput();
+        const focusId = isEdit ? (transport === 'http' ? 'srv-target-url' : 'srv-args') : 'srv-name';
+        setTimeout(() => document.getElementById(focusId).focus(), 20);
       }
 
       function openTokenModal() {
@@ -1694,28 +1889,48 @@ export function renderDashboardPage(opts: {
         errEl.classList.add('hidden');
 
         const id = document.getElementById('srv-id').value;
-        const args = parseArgsInput(document.getElementById('srv-args').value);
-        const envRaw = document.getElementById('srv-env').value.trim();
-        const { env: parsedEnv, invalidLines } = inspectEnvLines(envRaw);
-        if (invalidLines.length) {
-          errEl.textContent = 'Invalid environment variable format on line ' + invalidLines.join(', ') + '. Use KEY=VALUE.';
-          errEl.classList.remove('hidden');
-          return;
-        }
-
+        const transport = currentTransport;
         const payload = {
           slug: document.getElementById('srv-slug').value.trim().toLowerCase(),
           displayName: document.getElementById('srv-name').value.trim(),
-          command: document.getElementById('srv-command').value.trim(),
-          args
+          transport
         };
 
-        const envRemoved = keptEnvKeys.length !== initialEnvKeys.length;
-        if (!id) {
-          payload.env = parsedEnv;
-        } else if (envRaw || envRemoved) {
-          payload.env = parsedEnv;
-          payload.keepEnvKeys = keptEnvKeys;
+        if (transport === 'http') {
+          const targetUrl = document.getElementById('srv-target-url').value.trim();
+          const headersRaw = document.getElementById('srv-headers').value.trim();
+          const { headers: parsedHeaders, invalidLines } = inspectHeaderLines(headersRaw);
+          if (invalidLines.length) {
+            errEl.textContent = 'Invalid header format on line ' + invalidLines.join(', ') + '. Use Header: Value.';
+            errEl.classList.remove('hidden');
+            return;
+          }
+          payload.targetUrl = targetUrl;
+          const headersRemoved = keptHeaderKeys.length !== initialHeaderKeys.length;
+          if (!id) {
+            payload.headers = parsedHeaders;
+          } else if (headersRaw || headersRemoved) {
+            payload.headers = parsedHeaders;
+            payload.keepHeaderKeys = keptHeaderKeys;
+          }
+        } else {
+          const args = parseArgsInput(document.getElementById('srv-args').value);
+          const envRaw = document.getElementById('srv-env').value.trim();
+          const { env: parsedEnv, invalidLines } = inspectEnvLines(envRaw);
+          if (invalidLines.length) {
+            errEl.textContent = 'Invalid environment variable format on line ' + invalidLines.join(', ') + '. Use KEY=VALUE.';
+            errEl.classList.remove('hidden');
+            return;
+          }
+          payload.command = document.getElementById('srv-command').value.trim();
+          payload.args = args;
+          const envRemoved = keptEnvKeys.length !== initialEnvKeys.length;
+          if (!id) {
+            payload.env = parsedEnv;
+          } else if (envRaw || envRemoved) {
+            payload.env = parsedEnv;
+            payload.keepEnvKeys = keptEnvKeys;
+          }
         }
 
         submitBtn.disabled = true;
@@ -1733,7 +1948,7 @@ export function renderDashboardPage(opts: {
             return;
           }
           closeModal('server-modal');
-          showToast(data.synced ? 'Saved & synced live to your laptop' : 'Saved (start CLI to sync)');
+          showToast(data.synced ? 'Saved & synced live to your computer' : 'Saved (start CLI to sync)');
           setTimeout(loadAll, 250);
         } catch {
           errEl.textContent = 'Network error while saving server. Please try again.';
@@ -1964,11 +2179,12 @@ export function renderDashboardPage(opts: {
           if (!cachedServers.length) {
             sEl.innerHTML = '<div class="p-12 text-center space-y-4">'
               + '<div class="text-sm font-medium text-[#1c1b18]">No MCP servers configured yet</div>'
-              + '<p class="text-xs text-[#62605b] max-w-md mx-auto leading-relaxed">Add Blender, Filesystem, PostgreSQL, or any custom stdio command. It syncs to your laptop automatically once <code class="bg-[#f4f2ee] px-1 py-0.5 rounded">npx slipport up</code> is running.</p>'
+              + '<p class="text-xs text-[#62605b] max-w-md mx-auto leading-relaxed">Add a local HTTP/SSE MCP server, Blender, Filesystem, or any custom stdio command. It syncs automatically once <code class="bg-[#f4f2ee] px-1 py-0.5 rounded">npx slipport up</code> is running.</p>'
               + '<div><button type="button" onclick="openServerModal()" class="btn-primary text-xs font-medium px-4 py-2.5 rounded-xl">+ Add your first MCP Server</button></div>'
               + '</div>';
           } else {
             sEl.innerHTML = cachedServers.map(s => {
+              const isHttp = s.transport === 'http';
               const statusHtml = !s.enabled
                 ? '<span class="inline-flex items-center gap-1.5 text-xs font-medium text-[#a16207] bg-[#fefce8] border border-[#fef08a] px-2.5 py-0.5 rounded-full"><span class="w-1.5 h-1.5 rounded-full bg-[#eab308]"></span>Paused</span>'
                 : s.runtimeStatus === 'error'
@@ -1976,16 +2192,25 @@ export function renderDashboardPage(opts: {
                   : s.online
                     ? '<span class="inline-flex items-center gap-1.5 text-xs font-medium text-[#15803d] bg-[#f0fdf4] border border-[#bbf7d0] px-2.5 py-0.5 rounded-full"><span class="w-1.5 h-1.5 rounded-full bg-[#16a34a]"></span>Online</span>'
                     : '<span class="inline-flex items-center gap-1.5 text-xs font-medium text-[#62605b] bg-[#f4f2ee] border border-[#e6e4df] px-2.5 py-0.5 rounded-full"><span class="w-1.5 h-1.5 rounded-full bg-[#a8a49c]"></span>Offline</span>';
+              const transportBadge = isHttp
+                ? '<span class="inline-flex items-center text-[11px] font-mono font-medium text-[#1d4ed8] bg-[#eff4ff] border border-[#dbeafe] px-2 py-0.5 rounded-full">HTTP</span>'
+                : '<span class="inline-flex items-center text-[11px] font-mono text-[#62605b] bg-[#f4f2ee] border border-[#e6e4df] px-2 py-0.5 rounded-full">stdio</span>';
               const envBadge = s.envKeys && s.envKeys.length
                 ? '<span title="' + esc(s.envKeys.join(', ')) + '" class="inline-flex items-center text-[11px] font-mono text-[#474540] bg-[#f4f2ee] border border-[#e6e4df] px-2 py-0.5 rounded-full">' + s.envKeys.length + ' env</span>'
+                : '';
+              const hdrBadge = s.headerKeys && s.headerKeys.length
+                ? '<span title="' + esc(s.headerKeys.join(', ')) + '" class="inline-flex items-center text-[11px] font-mono text-[#474540] bg-[#f4f2ee] border border-[#e6e4df] px-2 py-0.5 rounded-full">' + s.headerKeys.length + ' hdr</span>'
                 : '';
               const errorHtml = s.lastError
                 ? '<div class="mt-2 text-xs font-mono text-[#b91c1c] bg-[#fef2f2] border border-[#fecaca] rounded-lg px-3 py-2 break-all">' + esc(s.lastError) + '</div>'
                 : '';
 
-              const cmdStr = [s.command, ...(s.args || [])].join(' ');
+              const targetStr = isHttp
+                ? (s.targetUrl || '(local CLI HTTP)')
+                : [s.command, ...(s.args || [])].join(' ');
+              const localLabel = s.deviceName ? 'Local CLI (' + esc(s.deviceName) + ')' : 'Local CLI';
               const actionsHtml = s.localOnly
-                ? '<span class="text-xs text-[#8a8780] px-2">Local CLI</span>'
+                ? '<span class="text-xs text-[#8a8780] px-2">' + localLabel + '</span>'
                 : '<button type="button" data-toggle-id="' + esc(s.id) + '" data-toggle-next="' + String(!s.enabled) + '" class="btn-secondary text-xs font-medium px-3 py-1.5 rounded-lg">' + (s.enabled ? 'Pause' : 'Enable') + '</button>'
                   + '<button type="button" data-edit-id="' + esc(s.id) + '" class="btn-secondary text-xs font-medium px-3 py-1.5 rounded-lg">Edit</button>'
                   + '<button type="button" data-del-id="' + esc(s.id) + '" data-del-slug="' + esc(s.slug) + '" class="text-xs font-medium text-[#dc2626] hover:bg-[#fef2f2] px-2.5 py-1.5 rounded-lg transition">Delete</button>';
@@ -1994,12 +2219,14 @@ export function renderDashboardPage(opts: {
                 + '<div class="space-y-2 min-w-0">'
                 + '<div class="flex flex-wrap items-center gap-2.5">'
                 + '<span class="text-base font-semibold text-[#1c1b18]">' + esc(s.displayName) + '</span>'
+                + transportBadge
                 + statusHtml
                 + envBadge
+                + hdrBadge
                 + '</div>'
                 + '<div class="flex flex-wrap items-center gap-2 text-xs">'
                 + '<code class="text-[#2563eb] bg-[#eff4ff] border border-[#dbeafe] px-2.5 py-1 rounded-lg break-all">' + esc(s.url) + '</code>'
-                + '<code class="text-[#62605b] bg-[#f4f2ee] px-2.5 py-1 rounded-lg break-all">' + esc(cmdStr) + '</code>'
+                + '<code class="text-[#62605b] bg-[#f4f2ee] px-2.5 py-1 rounded-lg break-all">' + esc(targetStr) + '</code>'
                 + '</div>'
                 + errorHtml
                 + '</div>'
@@ -2420,7 +2647,7 @@ export function renderDocsPage(opts: {
               </div>
               <h1 class="text-3xl sm:text-4xl font-semibold tracking-tight text-[#1c1b18]">Slipport Documentation</h1>
               <p class="text-base text-[#62605b] leading-relaxed">
-                Slipport is a local-to-remote <strong>Model Context Protocol (MCP)</strong> tunnel. It bridges local <code class="text-xs bg-[#eceae4] px-1.5 py-0.5 rounded">stdio</code> MCP servers (such as Blender, PostgreSQL, Filesystem, or GitHub) to remote AI clients over an outbound TLS WebSocket—with built-in <strong>OAuth 2.1 + PKCE S256</strong>, <strong>Dynamic Client Registration (DCR)</strong>, and zero inbound port forwarding.
+                Slipport is a local-to-remote <strong>Model Context Protocol (MCP)</strong> tunnel. It bridges local <code class="text-xs bg-[#eceae4] px-1.5 py-0.5 rounded">stdio</code> and local <code class="text-xs bg-[#eceae4] px-1.5 py-0.5 rounded">HTTP / SSE</code> MCP servers (such as Blender, PostgreSQL, Filesystem, GitHub, or local HTTP endpoints) to remote AI clients over an outbound TLS WebSocket—with built-in <strong>OAuth 2.1 + PKCE S256</strong>, <strong>Dynamic Client Registration (DCR)</strong>, and zero inbound port forwarding.
               </p>
               <div class="grid sm:grid-cols-3 gap-4 pt-2">
                 <div class="card p-5 space-y-1.5">
@@ -2433,7 +2660,7 @@ export function renderDocsPage(opts: {
                 </div>
                 <div class="card p-5 space-y-1.5">
                   <div class="text-xs font-semibold text-[#1c1b18]">Live Console Sync</div>
-                  <p class="text-xs text-[#62605b] leading-relaxed">Add, edit, or pause MCP servers in the web console and sync instantly to your CLI.</p>
+                  <p class="text-xs text-[#62605b] leading-relaxed">Add, edit, or pause stdio and HTTP MCP servers in the web console and sync instantly to your CLI.</p>
                 </div>
               </div>
             </section>
@@ -2461,7 +2688,7 @@ export function renderDocsPage(opts: {
                 <div class="space-y-2">
                   <div class="text-xs font-semibold uppercase tracking-wider text-[#2563eb]">3. Add a server &amp; copy its URL</div>
                   <p class="text-sm text-[#62605b] leading-relaxed">
-                    Open <strong>Console → Servers → + Add MCP Server</strong>, pick a preset (Blender, Filesystem, PostgreSQL, GitHub) or enter a custom command, and click <strong>Save &amp; Sync</strong>. Copy your endpoint (<code class="text-xs bg-[#f4f2ee] px-1.5 py-0.5 rounded">${pub}/&lt;slug&gt;/mcp</code>) into your AI client.
+                    Open <strong>Console → Servers → + Add MCP Server</strong>, pick <strong>Local Process (stdio)</strong> or <strong>Local HTTP / SSE</strong> (e.g. <code class="text-xs bg-[#f4f2ee] px-1 py-0.5 rounded">http://localhost:8000/mcp</code>), and click <strong>Save &amp; Sync</strong>. Copy your endpoint (<code class="text-xs bg-[#f4f2ee] px-1.5 py-0.5 rounded">${pub}/&lt;slug&gt;/mcp</code>) into your AI client.
                   </p>
                 </div>
               </div>
@@ -2471,7 +2698,7 @@ export function renderDocsPage(opts: {
             <section id="cli" class="scroll-mt-28 space-y-5">
               <div>
                 <h2 class="text-2xl font-semibold tracking-tight">CLI Reference</h2>
-                <p class="text-sm text-[#62605b] mt-1">All commands supported by the <code class="text-xs bg-[#eceae4] px-1.5 py-0.5 rounded">slipport</code> CLI.</p>
+                <p class="text-sm text-[#62605b] mt-1">All commands supported by the <code class="text-xs bg-[#eceae4] px-1.5 py-0.5 rounded">slipport</code> CLI. Multiple CLI agents can run concurrently across terminals or machines.</p>
               </div>
 
               <div class="card overflow-hidden">
@@ -2491,6 +2718,10 @@ export function renderDocsPage(opts: {
                       <tr>
                         <td class="px-5 py-4 font-mono text-[#1c1b18] whitespace-nowrap">npx slipport up</td>
                         <td class="px-5 py-4 text-[#62605b]">Connects to the gateway in <strong>Dashboard-Managed mode</strong> and auto-syncs servers configured in the web console.</td>
+                      </tr>
+                      <tr>
+                        <td class="px-5 py-4 font-mono text-[#1c1b18] whitespace-nowrap">npx slipport up &lt;slug&gt; --http &lt;url&gt; [--header "Key: Value"]</td>
+                        <td class="px-5 py-4 text-[#62605b]">Exposes a local HTTP Streamable or legacy SSE MCP server immediately without editing <code class="bg-[#f4f2ee] px-1 rounded">slipport.json</code>.</td>
                       </tr>
                       <tr>
                         <td class="px-5 py-4 font-mono text-[#1c1b18] whitespace-nowrap">npx slipport up &lt;slug&gt; -- &lt;cmd&gt; [args...]</td>
@@ -2516,8 +2747,17 @@ export function renderDocsPage(opts: {
   "servers": {
     "filesystem": {
       "name": "Local Filesystem",
+      "transport": "stdio",
       "command": "npx",
       "args": ["-y", "@modelcontextprotocol/server-filesystem", "."]
+    },
+    "local-api": {
+      "name": "Local HTTP MCP",
+      "transport": "http",
+      "url": "http://localhost:8000/mcp",
+      "headers": {
+        "Authorization": "Bearer local-secret"
+      }
     }
   }
 }`, "doc-json")}

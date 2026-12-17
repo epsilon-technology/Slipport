@@ -27,8 +27,8 @@ export function createOAuthRoutes(store: Store, config: AppConfig): Hono {
   app.get("/.well-known/oauth-protected-resource", protectedResourceHandler);
   app.get("/.well-known/oauth-protected-resource/*", protectedResourceHandler);
 
-  // RFC 8414: OAuth 2.0 Authorization Server Metadata
-  app.get("/.well-known/oauth-authorization-server", (c) => {
+  // RFC 8414: OAuth 2.0 Authorization Server Metadata (root, path-inserted, and OIDC fallback)
+  const authServerMetadataHandler = (c: any) => {
     return c.json({
       issuer: config.publicUrl,
       authorization_endpoint: `${config.publicUrl}/oauth/authorize`,
@@ -40,7 +40,12 @@ export function createOAuthRoutes(store: Store, config: AppConfig): Hono {
       code_challenge_methods_supported: ["S256"],
       scopes_supported: ["mcp"],
     });
-  });
+  };
+
+  app.get("/.well-known/oauth-authorization-server", authServerMetadataHandler);
+  app.get("/.well-known/oauth-authorization-server/*", authServerMetadataHandler);
+  app.get("/.well-known/openid-configuration", authServerMetadataHandler);
+  app.get("/.well-known/openid-configuration/*", authServerMetadataHandler);
 
   // RFC 7591: Dynamic Client Registration (used automatically by Claude & Gemini)
   app.post("/oauth/register", async (c) => {

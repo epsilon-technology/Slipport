@@ -1,11 +1,13 @@
 import assert from "node:assert/strict";
 import { createHash, randomBytes } from "node:crypto";
+import http from "node:http";
 import { resolve } from "node:path";
 import { startCloudServer } from "../apps/cloud/dist/index.js";
 import { loadConfig } from "../apps/cloud/dist/config.js";
 import { encryptEnvMap, decryptEnvMap } from "../apps/cloud/dist/core/crypto.js";
 import { renderDashboardPage, renderAdminPage, renderLandingPage } from "../apps/cloud/dist/ui/templates.js";
 import vm from "node:vm";
+import { HttpBridge } from "../apps/cli/dist/http-bridge.js";
 import { TunnelClient } from "../apps/cli/dist/tunnel-client.js";
 
 const PORT = 3457;
@@ -26,6 +28,9 @@ async function run() {
   });
 
   let tunnelClient;
+  let tunnelClient2;
+  let mockHttpServer;
+  let mockSseServer;
   try {
     console.log("1. Verify public Slipport Landing Page at /...");
     const landingHtml = await fetch(`${BASE_URL}/`).then((r) => r.text());
@@ -246,6 +251,360 @@ async function run() {
     assert.equal(brokenEntry.runtimeStatus, "error");
     assert.ok(brokenEntry.lastError && brokenEntry.lastError.includes("definitely_missing_binary_xyz_999"));
 
+    console.log("11b. Verify local Streamable HTTP MCP (JSON + SSE + Mcp-Session-Id + encrypted headers + DELETE)...");
+    const deletedSessions = [];
+    let nextHttpSessionNum = 1;
+    mockHttpServer = http.createServer((req, res) => {
+      if (req.headers["x-local-secret"] !== "superlocal") {
+        res.writeHead(401, { "Content-Type": "application/json" });
+        res.end(JSON.stringify({ error: "missing local secret" }));
+        return;
+      }
+      if (!(req.headers.accept || "").includes("text/event-stream")) {
+        res.writeHead(406, { "Content-Type": "application/json" });
+        res.end(JSON.stringify({ error: "Client must accept text/event-stream" }));
+        return;
+      }
+      if (req.method === "DELETE") {
+        const sid = String(req.headers["mcp-session-id"] || "");
+        if (sid) deletedSessions.push(sid);
+        res.writeHead(204);
+        res.end();
+        return;
+      }
+      let raw = "";
+      req.on("data", (c) => (raw += c));
+      req.on("end", () => {
+        const msg = JSON.parse(raw || "{}");
+        if (msg.method === "initialize") {
+          const sid = `http_sess_${nextHttpSessionNum++}`;
+          res.writeHead(200, { "Content-Type": "application/json", "Mcp-Session-Id": sid });
+          res.end(JSON.stringify({
+            jsonrpc: "2.0",
+            id: msg.id,
+            result: { protocolVersion: "2025-03-26", capabilities: { tools: {} }, serverInfo: { name: "mock-http-mcp", version: "1.0.0" } },
+          }));
+          return;
+        }
+        const sid = String(req.headers["mcp-session-id"] || "");
+        if (!sid) {
+          res.writeHead(400, { "Content-Type": "application/json" });
+          res.end(JSON.stringify({ jsonrpc: "2.0", error: { code: -32000, message: "Missing Mcp-Session-Id" }, id: msg.id ?? null }));
+          return;
+        }
+        if (msg.method === "tools/list") {
+          res.writeHead(200, { "Content-Type": "application/json", "Mcp-Session-Id": sid });
+          res.end(JSON.stringify({
+            jsonrpc: "2.0",
+            id: msg.id,
+            result: { tools: [{ name: "echo_http", description: "Echoes via HTTP", inputSchema: { type: "object" } }] },
+          }));
+          return;
+        }
+        if (msg.method === "tools/call") {
+          // Respond via SSE stream (like Streamable HTTP servers with enableJsonResponse: false)
+          res.writeHead(200, { "Content-Type": "text/event-stream", "Mcp-Session-Id": sid });
+          res.write(`event: message\ndata: ${JSON.stringify({ jsonrpc: "2.0", method: "notifications/progress", params: { progress: 1 } })}\n\n`);
+          res.write(`event: message\ndata: ${JSON.stringify({
+            jsonrpc: "2.0",
+            id: msg.id,
+            result: { content: [{ type: "text", text: `http:${sid}:${msg.params?.arguments?.msg || "ok"}` }] },
+          })}\n\n`);
+          res.end();
+        }
+      });
+    });
+    await new Promise((r) => mockHttpServer.listen(0, "127.0.0.1", r));
+    const mockHttpPort = mockHttpServer.address().port;
+
+    const apiTokRes = await fetch(`${BASE_URL}/api/tokens`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Cookie: cookie },
+      body: JSON.stringify({ name: "E2E Multi Client Token", allowedSlug: "*" }),
+    }).then((r) => r.json());
+    assert.ok(apiTokRes.token?.startsWith("slp_tk_"));
+
+    const createHttpSrv = await fetch(`${BASE_URL}/api/servers`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Cookie: cookie },
+      body: JSON.stringify({
+        slug: "local-http",
+        displayName: "Local HTTP API",
+        transport: "http",
+        targetUrl: `http://127.0.0.1:${mockHttpPort}/mcp`,
+        headers: { "X-Local-Secret": "superlocal" },
+      }),
+    });
+    assert.equal(createHttpSrv.status, 201);
+    const createdHttpData = await createHttpSrv.json();
+    assert.equal(createdHttpData.server.transport, "http");
+    await new Promise((r) => setTimeout(r, 350));
+
+    // Client A and Client B each get their own Mcp-Session-Id through Slipport
+    const initA = await fetch(`${BASE_URL}/local-http/mcp`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Authorization: `Bearer ${apiTokRes.token}` },
+      body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "initialize", params: {} }),
+    });
+    assert.equal(initA.status, 200);
+    const sidA = initA.headers.get("mcp-session-id");
+    assert.equal(sidA, "http_sess_1");
+
+    const initB = await fetch(`${BASE_URL}/local-http/mcp`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Authorization: `Bearer ${apiTokRes.token}` },
+      body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "initialize", params: {} }),
+    });
+    assert.equal(initB.status, 200);
+    const sidB = initB.headers.get("mcp-session-id");
+    assert.equal(sidB, "http_sess_2");
+
+    const callHttpB = await fetch(`${BASE_URL}/local-http/mcp`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${apiTokRes.token}`,
+        "Mcp-Session-Id": sidB,
+      },
+      body: JSON.stringify({
+        jsonrpc: "2.0",
+        id: 77,
+        method: "tools/call",
+        params: { name: "echo_http", arguments: { msg: "halo" } },
+      }),
+    }).then((r) => r.json());
+    assert.equal(callHttpB.id, 77);
+    assert.equal(callHttpB.result.content[0].text, "http:http_sess_2:halo");
+
+    const delA = await fetch(`${BASE_URL}/local-http/mcp`, {
+      method: "DELETE",
+      headers: { Authorization: `Bearer ${apiTokRes.token}`, "Mcp-Session-Id": sidA },
+    });
+    assert.equal(delA.status, 204);
+    assert.ok(deletedSessions.includes(sidA));
+
+    // Verify PATCH keepHeaderKeys preserves encrypted secret header
+    const patchHttp = await fetch(`${BASE_URL}/api/servers/${createdHttpData.server.id}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json", Cookie: cookie },
+      body: JSON.stringify({ displayName: "Local HTTP Renamed", keepHeaderKeys: ["X-Local-Secret"], headers: {} }),
+    });
+    assert.equal(patchHttp.status, 200);
+
+    // Verify GET with Accept: text/event-stream returns 405 per Streamable HTTP spec
+    const sseGet = await fetch(`${BASE_URL}/local-http/mcp`, {
+      method: "GET",
+      headers: { Accept: "text/event-stream", Authorization: `Bearer ${apiTokRes.token}` },
+    });
+    assert.equal(sseGet.status, 405);
+
+    console.log("11c. Verify Multi-Agent concurrency + Legacy HTTP+SSE MCP bridge...");
+    let sseClientRes = null;
+    mockSseServer = http.createServer((req, res) => {
+      const u = new URL(req.url || "/", "http://127.0.0.1");
+      if (req.method === "GET" && u.pathname === "/sse") {
+        res.writeHead(200, { "Content-Type": "text/event-stream", "Cache-Control": "no-cache" });
+        res.write("event: endpoint\ndata: /messages?sid=sse1\n\n");
+        sseClientRes = res;
+        return;
+      }
+      if (req.method === "POST" && u.pathname === "/messages") {
+        let raw = "";
+        req.on("data", (c) => (raw += c));
+        req.on("end", () => {
+          const msg = JSON.parse(raw || "{}");
+          res.writeHead(202);
+          res.end();
+          if (msg.id !== undefined && sseClientRes) {
+            const payload =
+              msg.method === "initialize"
+                ? { jsonrpc: "2.0", id: msg.id, result: { protocolVersion: "2024-11-05", capabilities: { tools: {} }, serverInfo: { name: "mock-sse", version: "1.0.0" } } }
+                : { jsonrpc: "2.0", id: msg.id, result: { content: [{ type: "text", text: "from-legacy-sse" }] } };
+            sseClientRes.write(`event: message\ndata: ${JSON.stringify(payload)}\n\n`);
+          }
+        });
+        return;
+      }
+      res.writeHead(405);
+      res.end();
+    });
+    await new Promise((r) => mockSseServer.listen(0, "127.0.0.1", r));
+    const mockSsePort = mockSseServer.address().port;
+
+    const sseBridge = new HttpBridge("legacy-sse", {
+      name: "Legacy SSE",
+      transport: "http",
+      url: `http://127.0.0.1:${mockSsePort}/sse`,
+    });
+    sseBridge.start();
+
+    await new Promise((resolveReady, rejectReady) => {
+      const timer = setTimeout(() => rejectReady(new Error("Agent 2 register timeout")), 5000);
+      let first = true;
+      tunnelClient2 = new TunnelClient({
+        cloudUrl: BASE_URL,
+        agentKey: pollData.agentKey,
+        deviceName: "Second-Terminal",
+        localOnly: true,
+        bridges: new Map([["legacy-sse", sseBridge]]),
+        onRegistered() {
+          if (first) {
+            first = false;
+            clearTimeout(timer);
+            resolveReady();
+          }
+        },
+      });
+      tunnelClient2.start();
+    });
+    await new Promise((r) => setTimeout(r, 150));
+
+    // Both Agent 1 (local-http) and Agent 2 (legacy-sse) must work concurrently!
+    const multiAdmin = await fetch(`${BASE_URL}/api/admin/overview`, { headers: { Cookie: cookie } }).then((r) => r.json());
+    assert.equal(multiAdmin.stats.onlineAgents, 2);
+
+    const sseCallRes = await fetch(`${BASE_URL}/legacy-sse/mcp`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Authorization: `Bearer ${apiTokRes.token}` },
+      body: JSON.stringify({ jsonrpc: "2.0", id: 9, method: "tools/call", params: { name: "ping", arguments: {} } }),
+    }).then((r) => r.json());
+    assert.equal(sseCallRes.result.content[0].text, "from-legacy-sse");
+
+    const httpCallStillWorks = await fetch(`${BASE_URL}/local-http/mcp`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Authorization: `Bearer ${apiTokRes.token}`, "Mcp-Session-Id": sidB },
+      body: JSON.stringify({ jsonrpc: "2.0", id: 88, method: "tools/list" }),
+    }).then((r) => r.json());
+    assert.equal(httpCallStillWorks.result.tools[0].name, "echo_http");
+
+    // Re-enable blender on Agent 1 and verify multi-client initialize + duplicate notifications/initialized
+    await fetch(`${BASE_URL}/api/servers/${createdData.server.id}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json", Cookie: cookie },
+      body: JSON.stringify({ enabled: true }),
+    });
+    await new Promise((r) => setTimeout(r, 200));
+    for (let i = 0; i < 2; i++) {
+      const initR = await fetch(`${BASE_URL}/blender/mcp`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Authorization: `Bearer ${apiTokRes.token}` },
+        body: JSON.stringify({ jsonrpc: "2.0", id: 10 + i, method: "initialize", params: {} }),
+      }).then((r) => r.json());
+      assert.equal(initR.result.serverInfo.name, "mock-blender-mcp");
+      const notifR = await fetch(`${BASE_URL}/blender/mcp`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Authorization: `Bearer ${apiTokRes.token}` },
+        body: JSON.stringify({ jsonrpc: "2.0", method: "notifications/initialized" }),
+      });
+      assert.equal(notifR.status, 202);
+    }
+
+    console.log("11d. Verify Unified MCP Router (/mcp) meta-tools across stdio + HTTP servers...");
+    const unauthRouter = await fetch(`${BASE_URL}/mcp`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "initialize" }),
+    });
+    assert.equal(unauthRouter.status, 401);
+    assert.match(unauthRouter.headers.get("www-authenticate") || "", /oauth-protected-resource\/mcp/);
+
+    const routerGetSse = await fetch(`${BASE_URL}/mcp`, {
+      headers: { Authorization: `Bearer ${apiTokRes.token}`, Accept: "text/event-stream" },
+    });
+    assert.equal(routerGetSse.status, 405);
+
+    const routerInit = await fetch(`${BASE_URL}/mcp`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Authorization: `Bearer ${apiTokRes.token}` },
+      body: JSON.stringify({ jsonrpc: "2.0", id: 201, method: "initialize", params: { protocolVersion: "2024-11-05" } }),
+    });
+    assert.equal(routerInit.status, 200);
+    const routerSessionId = routerInit.headers.get("mcp-session-id");
+    assert.ok(routerSessionId);
+    const routerInitBody = await routerInit.json();
+    assert.equal(routerInitBody.result.serverInfo.name, "slipport-router");
+    assert.equal(routerInitBody.result.protocolVersion, "2024-11-05");
+
+    const routerToolsRes = await fetch(`${BASE_URL}/mcp`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${apiTokRes.token}`,
+        "Mcp-Session-Id": routerSessionId,
+      },
+      body: JSON.stringify({ jsonrpc: "2.0", id: 202, method: "tools/list" }),
+    }).then((r) => r.json());
+    assert.deepEqual(
+      routerToolsRes.result.tools.map((t) => t.name),
+      ["slipport_list_servers", "slipport_search_tools", "slipport_execute_tool"]
+    );
+
+    const listServersRes = await fetch(`${BASE_URL}/mcp`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Authorization: `Bearer ${apiTokRes.token}` },
+      body: JSON.stringify({
+        jsonrpc: "2.0",
+        id: 203,
+        method: "tools/call",
+        params: { name: "slipport_list_servers", arguments: {} },
+      }),
+    }).then((r) => r.json());
+    const listedServers = JSON.parse(listServersRes.result.content[0].text).servers;
+    assert.ok(listedServers.some((s) => s.slug === "blender"));
+    assert.ok(listedServers.some((s) => s.slug === "local-http"));
+    assert.ok(listedServers.some((s) => s.slug === "legacy-sse"));
+
+    const searchRes = await fetch(`${BASE_URL}/mcp`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Authorization: `Bearer ${apiTokRes.token}` },
+      body: JSON.stringify({
+        jsonrpc: "2.0",
+        id: 204,
+        method: "tools/call",
+        params: { name: "slipport_search_tools", arguments: { server: "local-http", query: "echo" } },
+      }),
+    }).then((r) => r.json());
+    const searchPayload = JSON.parse(searchRes.result.content[0].text);
+    assert.equal(searchPayload.results[0].server, "local-http");
+    assert.equal(searchPayload.results[0].tools[0].name, "echo_http");
+
+    const execHttpRes = await fetch(`${BASE_URL}/mcp`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Authorization: `Bearer ${apiTokRes.token}` },
+      body: JSON.stringify({
+        jsonrpc: "2.0",
+        id: 205,
+        method: "tools/call",
+        params: { name: "slipport_execute_tool", arguments: { server: "local-http", tool: "echo_http", arguments: { msg: "via-router" } } },
+      }),
+    }).then((r) => r.json());
+    assert.match(execHttpRes.result.content[0].text, /^http:http_sess_\d+:via-router$/);
+
+    const execStdioRes = await fetch(`${BASE_URL}/mcp`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Authorization: `Bearer ${apiTokRes.token}` },
+      body: JSON.stringify({
+        jsonrpc: "2.0",
+        id: 206,
+        method: "tools/call",
+        params: { name: "slipport_execute_tool", arguments: { server: "blender", tool: "add_cube", arguments: { size: 3 } } },
+      }),
+    }).then((r) => r.json());
+    assert.match(execStdioRes.result.content[0].text, /cube/i);
+
+    // Disconnecting Agent 2 must NOT take down Agent 1!
+    tunnelClient2.stop();
+    tunnelClient2 = undefined;
+    sseClientRes?.end();
+    await new Promise((r) => setTimeout(r, 200));
+
+    const afterAgent2Stop = await fetch(`${BASE_URL}/api/servers`, { headers: { Cookie: cookie } }).then((r) => r.json());
+    assert.equal(afterAgent2Stop.agent.connected, true);
+    const httpSrvAfter = afterAgent2Stop.servers.find((s) => s.slug === "local-http");
+    assert.equal(httpSrvAfter.online, true);
+    await fetch(`${BASE_URL}/api/servers/${createdHttpData.server.id}`, { method: "DELETE", headers: { Cookie: cookie } });
+
+
 
     console.log("12. Verify Owner Admin Dashboard (/admin) access control, live session disconnect, and user deletion...");
     const normalReg = await fetch(`${BASE_URL}/auth/register`, {
@@ -419,7 +778,10 @@ async function run() {
 
     console.log("\n✅ ALL SLIPPORT E2E TESTS PASSED!");
   } finally {
+    tunnelClient2?.stop();
     tunnelClient?.stop();
+    mockHttpServer?.close();
+    mockSseServer?.close();
     await shutdown();
   }
 }

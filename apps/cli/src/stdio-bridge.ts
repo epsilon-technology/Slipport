@@ -1,4 +1,5 @@
 import { spawn, type ChildProcessWithoutNullStreams } from "node:child_process";
+import type { BridgeRequestContext, BridgeResponse, McpBridge } from "./bridge.js";
 import type { LocalServerConfig } from "./config.js";
 
 interface PendingRpc {
@@ -8,9 +9,10 @@ interface PendingRpc {
   timer: NodeJS.Timeout;
 }
 
-export class StdioBridge {
+export class StdioBridge implements McpBridge {
   readonly slug: string;
   readonly name: string;
+  readonly transport = "stdio" as const;
   private readonly cfg: LocalServerConfig;
   private readonly onStatusChange?: () => void;
   private proc: ChildProcessWithoutNullStreams | null = null;
@@ -18,6 +20,7 @@ export class StdioBridge {
   private nextInternalId = 1;
   private pending = new Map<number, PendingRpc>();
   private cachedInitResult: unknown | null = null;
+  private initializedNotified = false;
   private _status: "running" | "error" = "running";
   private _lastError: string | null = null;
   private stopping = false;
@@ -47,20 +50,27 @@ export class StdioBridge {
 
   start(): void {
     if (this.proc && !this.proc.killed) return;
+    const command = (this.cfg.command || "").trim();
+    if (!command) {
+      this.setStatus("error", "Missing command for stdio MCP server");
+      return;
+    }
+
     this.stopping = false;
     this._status = "running";
     this._lastError = null;
 
     const isWin = process.platform === "win32";
-    const child = spawn(this.cfg.command, this.cfg.args || [], {
+    const child = spawn(command, this.cfg.args || [], {
       env: { ...process.env, ...(this.cfg.env || {}) },
       stdio: ["pipe", "pipe", "pipe"],
-      shell: isWin && (this.cfg.command === "npx" || this.cfg.command === "uvx"),
+      shell: isWin && (command === "npx" || command === "uvx"),
     });
 
     this.proc = child;
     this.buffer = "";
     this.cachedInitResult = null;
+    this.initializedNotified = false;
     let lastStderr = "";
 
     child.stdout.setEncoding("utf8");
@@ -78,7 +88,8 @@ export class StdioBridge {
     child.on("error", (err: Error) => {
       this.proc = null;
       this.cachedInitResult = null;
-      const msg = `Failed to start "${this.cfg.command}": ${err.message}`;
+      this.initializedNotified = false;
+      const msg = `Failed to start "${command}": ${err.message}`;
       console.error(`[${this.slug}:error] ${msg}`);
       this.setStatus("error", msg);
       for (const [id, p] of this.pending.entries()) {
@@ -91,6 +102,7 @@ export class StdioBridge {
     child.on("exit", (code) => {
       this.proc = null;
       this.cachedInitResult = null;
+      this.initializedNotified = false;
       if (!this.stopping && code !== 0 && code !== null) {
         const msg = lastStderr
           ? `Process exited (code ${code}): ${lastStderr}`
@@ -111,6 +123,8 @@ export class StdioBridge {
       this.proc.kill();
     }
     this.proc = null;
+    this.cachedInitResult = null;
+    this.initializedNotified = false;
   }
 
   private onStdout(chunk: string): void {
@@ -138,7 +152,11 @@ export class StdioBridge {
     }
   }
 
-  async sendRpc(payload: any, timeoutMs = 45_000): Promise<{ status: number; body: unknown }> {
+  async sendRpc(payload: any, timeoutMs = 45_000, ctx?: BridgeRequestContext): Promise<BridgeResponse> {
+    if (ctx?.method === "DELETE") {
+      return { status: 204, body: null };
+    }
+
     if (!payload || typeof payload !== "object") {
       return {
         status: 400,
@@ -146,8 +164,31 @@ export class StdioBridge {
       };
     }
 
+    if (Array.isArray(payload)) {
+      if (payload.length === 0) {
+        return {
+          status: 400,
+          body: { jsonrpc: "2.0", error: { code: -32600, message: "Invalid Request" }, id: null },
+        };
+      }
+      const results = await Promise.all(payload.map((item) => this.sendRpc(item, timeoutMs, ctx)));
+      const bodies = results.filter((r) => r.body !== null && r.body !== undefined).map((r) => r.body);
+      return bodies.length > 0 ? { status: 200, body: bodies } : { status: 202, body: null };
+    }
+
     if (!this.proc) {
       this.start();
+    }
+
+    if (!this.proc) {
+      return {
+        status: 500,
+        body: {
+          jsonrpc: "2.0",
+          error: { code: -32000, message: this._lastError || `Local MCP process '${this.slug}' could not start` },
+          id: payload.id ?? null,
+        },
+      };
     }
 
     if (payload.method === "initialize" && this.cachedInitResult) {
@@ -157,9 +198,16 @@ export class StdioBridge {
       };
     }
 
+    if (payload.method === "notifications/initialized" && this.initializedNotified) {
+      return { status: 202, body: null };
+    }
+
     const isNotification = payload.id === undefined;
     if (isNotification) {
-      this.proc!.stdin.write(JSON.stringify(payload) + "\n");
+      if (payload.method === "notifications/initialized") {
+        this.initializedNotified = true;
+      }
+      this.proc.stdin.write(JSON.stringify(payload) + "\n");
       return { status: 202, body: null };
     }
 

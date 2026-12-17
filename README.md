@@ -7,7 +7,7 @@
 [![Node.js 22+](https://img.shields.io/badge/Node.js-22%2B-339933?logo=node.js&logoColor=white)](https://nodejs.org/)
 [![CI](https://github.com/epsilon-technology/mcp-tunnel/actions/workflows/ci.yml/badge.svg)](https://github.com/epsilon-technology/mcp-tunnel/actions/workflows/ci.yml)
 
-Expose local `stdio` Model Context Protocol (MCP) servers—such as Blender, Filesystem, PostgreSQL, GitHub, or custom local tools—to **Claude Web & Mobile, Google Gemini, ChatGPT, Cursor, and n8n** in 60 seconds with zero router port forwarding.
+Expose local `stdio` and `HTTP/SSE` Model Context Protocol (MCP) servers—such as Blender, Filesystem, PostgreSQL, GitHub, or local HTTP endpoints—to **Claude Web & Mobile, Google Gemini, ChatGPT, Cursor, and n8n** in 60 seconds with zero router port forwarding.
 
 ---
 
@@ -149,6 +149,7 @@ You can also override the gateway URL anytime via the `SLIPPORT_URL` environment
 | --- | --- |
 | `npx slipport login [--url <url>]` | Authenticate via browser Device Flow and save `~/.slipport/credentials.json`. |
 | `npx slipport up` | Connect outbound WSS agent in Dashboard-Managed mode (live console sync). |
+| `npx slipport up <slug> --http <url> [--header "Key: Value"]` | Immediately expose a local Streamable HTTP or legacy SSE MCP server. |
 | `npx slipport up <slug> -- <cmd> [args...]` | Immediately expose a single local `stdio` MCP command without a config file. |
 | `npx slipport up --local-only [--config path]` | Run only servers defined in `slipport.json` and disable remote dashboard sync. |
 | `npx slipport init [--config slipport.json]` | Generate an optional starter `slipport.json` file. |

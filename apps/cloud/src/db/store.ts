@@ -91,9 +91,12 @@ export interface McpConfigRecord {
   userId: string;
   slug: string;
   displayName: string;
+  transport: "stdio" | "http";
   command: string;
   args: string[];
   env: Record<string, string>;
+  url: string;
+  headers: Record<string, string>;
   enabled: boolean;
   createdAt: Date;
   updatedAt: Date;
@@ -156,13 +159,13 @@ export interface Store {
   listOAuthTokens(userId: string): Promise<OAuthTokenRecord[]>;
   revokeOAuthToken(userId: string, tokenId: string): Promise<boolean>;
 
-  upsertUserTunnels(userId: string, deviceName: string, servers: Array<{ slug: string; name: string; toolsCount?: number }>): Promise<void>;
+  upsertUserTunnels(userId: string, deviceName: string, servers: Array<{ slug: string; name: string; deviceName?: string; toolsCount?: number }>): Promise<void>;
   markUserTunnelsOffline(userId: string): Promise<void>;
   listUserTunnels(userId: string): Promise<TunnelRecord[]>;
 
   listMcpConfigs(userId: string): Promise<McpConfigRecord[]>;
-  createMcpConfig(userId: string, data: { slug: string; displayName: string; command: string; args: string[]; env: Record<string, string>; enabled?: boolean }): Promise<McpConfigRecord>;
-  updateMcpConfig(userId: string, id: string, data: Partial<{ slug: string; displayName: string; command: string; args: string[]; env: Record<string, string>; enabled: boolean }>): Promise<McpConfigRecord | null>;
+  createMcpConfig(userId: string, data: { slug: string; displayName: string; transport?: "stdio" | "http"; command?: string; args?: string[]; env?: Record<string, string>; url?: string; headers?: Record<string, string>; enabled?: boolean }): Promise<McpConfigRecord>;
+  updateMcpConfig(userId: string, id: string, data: Partial<{ slug: string; displayName: string; transport: "stdio" | "http"; command: string; args: string[]; env: Record<string, string>; url: string; headers: Record<string, string>; enabled: boolean }>): Promise<McpConfigRecord | null>;
   deleteMcpConfig(userId: string, id: string): Promise<boolean>;
 
   getAdminStats(): Promise<AdminStats>;
@@ -272,14 +275,21 @@ CREATE TABLE IF NOT EXISTS mcp_configs (
   user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
   slug TEXT NOT NULL,
   display_name TEXT NOT NULL,
-  command TEXT NOT NULL,
+  transport TEXT NOT NULL DEFAULT 'stdio',
+  command TEXT NOT NULL DEFAULT '',
   args_json TEXT NOT NULL DEFAULT '[]',
   env_json TEXT NOT NULL DEFAULT '{}',
+  url TEXT NOT NULL DEFAULT '',
+  headers_json TEXT NOT NULL DEFAULT '{}',
   enabled BOOLEAN NOT NULL DEFAULT TRUE,
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
   updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
   UNIQUE(user_id, slug)
 );
+
+ALTER TABLE mcp_configs ADD COLUMN IF NOT EXISTS transport TEXT NOT NULL DEFAULT 'stdio';
+ALTER TABLE mcp_configs ADD COLUMN IF NOT EXISTS url TEXT NOT NULL DEFAULT '';
+ALTER TABLE mcp_configs ADD COLUMN IF NOT EXISTS headers_json TEXT NOT NULL DEFAULT '{}';
 `;
 
 export class PostgresStore implements Store {
@@ -565,7 +575,7 @@ export class PostgresStore implements Store {
     return (res.rowCount || 0) > 0;
   }
 
-  async upsertUserTunnels(userId: string, deviceName: string, servers: Array<{ slug: string; name: string; toolsCount?: number }>): Promise<void> {
+  async upsertUserTunnels(userId: string, deviceName: string, servers: Array<{ slug: string; name: string; deviceName?: string; toolsCount?: number }>): Promise<void> {
     await this.pool.query(`UPDATE tunnels SET status = 'offline' WHERE user_id = $1`, [userId]);
     for (const s of servers) {
       const slug = s.slug.toLowerCase();
@@ -578,7 +588,7 @@ export class PostgresStore implements Store {
            status = 'online',
            tools_count = EXCLUDED.tools_count,
            last_connected_at = NOW()`,
-        [randomId("tun", 10), userId, slug, s.name, deviceName, s.toolsCount ?? 0]
+        [randomId("tun", 10), userId, slug, s.name, s.deviceName || deviceName, s.toolsCount ?? 0]
       );
     }
   }
@@ -598,70 +608,83 @@ export class PostgresStore implements Store {
     }));
   }
 
+  private mapMcpConfigRow(r: any): McpConfigRecord {
+    return {
+      id: r.id,
+      userId: r.user_id,
+      slug: r.slug,
+      displayName: r.display_name,
+      transport: r.transport === "http" ? "http" : "stdio",
+      command: r.command || "",
+      args: JSON.parse(r.args_json || "[]"),
+      env: decryptEnvMap(r.env_json || "", this.encryptionSecret),
+      url: r.url || "",
+      headers: decryptEnvMap(r.headers_json || "", this.encryptionSecret),
+      enabled: Boolean(r.enabled),
+      createdAt: r.created_at,
+      updatedAt: r.updated_at,
+    };
+  }
+
   async listMcpConfigs(userId: string): Promise<McpConfigRecord[]> {
     const res = await this.pool.query(
       `SELECT * FROM mcp_configs WHERE user_id = $1 ORDER BY created_at ASC`,
       [userId]
     );
-    return res.rows.map((r) => ({
-      id: r.id,
-      userId: r.user_id,
-      slug: r.slug,
-      displayName: r.display_name,
-      command: r.command,
-      args: JSON.parse(r.args_json || "[]"),
-      env: decryptEnvMap(r.env_json || "", this.encryptionSecret),
-      enabled: Boolean(r.enabled),
-      createdAt: r.created_at,
-      updatedAt: r.updated_at,
-    }));
+    return res.rows.map((r) => this.mapMcpConfigRow(r));
   }
 
   async createMcpConfig(
     userId: string,
-    data: { slug: string; displayName: string; command: string; args: string[]; env: Record<string, string>; enabled?: boolean }
+    data: { slug: string; displayName: string; transport?: "stdio" | "http"; command?: string; args?: string[]; env?: Record<string, string>; url?: string; headers?: Record<string, string>; enabled?: boolean }
   ): Promise<McpConfigRecord> {
     const id = randomId("cfg", 10);
     const slug = data.slug.toLowerCase();
+    const transport = data.transport === "http" ? "http" : "stdio";
     const res = await this.pool.query(
-      `INSERT INTO mcp_configs (id, user_id, slug, display_name, command, args_json, env_json, enabled)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8) RETURNING *`,
-      [id, userId, slug, data.displayName, data.command, JSON.stringify(data.args), encryptEnvMap(data.env || {}, this.encryptionSecret), data.enabled ?? true]
+      `INSERT INTO mcp_configs (id, user_id, slug, display_name, transport, command, args_json, env_json, url, headers_json, enabled)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11) RETURNING *`,
+      [
+        id,
+        userId,
+        slug,
+        data.displayName,
+        transport,
+        data.command || "",
+        JSON.stringify(data.args || []),
+        encryptEnvMap(data.env || {}, this.encryptionSecret),
+        data.url || "",
+        encryptEnvMap(data.headers || {}, this.encryptionSecret),
+        data.enabled ?? true,
+      ]
     );
-    const r = res.rows[0];
-    return {
-      id: r.id, userId: r.user_id, slug: r.slug, displayName: r.display_name,
-      command: r.command, args: JSON.parse(r.args_json), env: decryptEnvMap(r.env_json || "", this.encryptionSecret),
-      enabled: Boolean(r.enabled), createdAt: r.created_at, updatedAt: r.updated_at,
-    };
+    return this.mapMcpConfigRow(res.rows[0]);
   }
 
   async updateMcpConfig(
     userId: string,
     id: string,
-    data: Partial<{ slug: string; displayName: string; command: string; args: string[]; env: Record<string, string>; enabled: boolean }>
+    data: Partial<{ slug: string; displayName: string; transport: "stdio" | "http"; command: string; args: string[]; env: Record<string, string>; url: string; headers: Record<string, string>; enabled: boolean }>
   ): Promise<McpConfigRecord | null> {
     const existing = await this.pool.query(`SELECT * FROM mcp_configs WHERE id = $1 AND user_id = $2`, [id, userId]);
     if (!existing.rows[0]) return null;
     const cur = existing.rows[0];
     const nextSlug = (data.slug ?? cur.slug).toLowerCase();
     const nextName = data.displayName ?? cur.display_name;
-    const nextCmd = data.command ?? cur.command;
+    const nextTransport = data.transport ?? (cur.transport === "http" ? "http" : "stdio");
+    const nextCmd = data.command !== undefined ? data.command : cur.command;
     const nextArgs = data.args !== undefined ? JSON.stringify(data.args) : cur.args_json;
     const nextEnv = data.env !== undefined ? encryptEnvMap(data.env, this.encryptionSecret) : cur.env_json;
+    const nextUrl = data.url !== undefined ? data.url : (cur.url || "");
+    const nextHeaders = data.headers !== undefined ? encryptEnvMap(data.headers, this.encryptionSecret) : (cur.headers_json || "{}");
     const nextEnabled = data.enabled !== undefined ? data.enabled : cur.enabled;
 
     const res = await this.pool.query(
-      `UPDATE mcp_configs SET slug = $1, display_name = $2, command = $3, args_json = $4, env_json = $5, enabled = $6, updated_at = NOW()
-       WHERE id = $7 AND user_id = $8 RETURNING *`,
-      [nextSlug, nextName, nextCmd, nextArgs, nextEnv, nextEnabled, id, userId]
+      `UPDATE mcp_configs SET slug = $1, display_name = $2, transport = $3, command = $4, args_json = $5, env_json = $6, url = $7, headers_json = $8, enabled = $9, updated_at = NOW()
+       WHERE id = $10 AND user_id = $11 RETURNING *`,
+      [nextSlug, nextName, nextTransport, nextCmd, nextArgs, nextEnv, nextUrl, nextHeaders, nextEnabled, id, userId]
     );
-    const r = res.rows[0];
-    return {
-      id: r.id, userId: r.user_id, slug: r.slug, displayName: r.display_name,
-      command: r.command, args: JSON.parse(r.args_json), env: decryptEnvMap(r.env_json || "", this.encryptionSecret),
-      enabled: Boolean(r.enabled), createdAt: r.created_at, updatedAt: r.updated_at,
-    };
+    return this.mapMcpConfigRow(res.rows[0]);
   }
 
   async deleteMcpConfig(userId: string, id: string): Promise<boolean> {
@@ -916,7 +939,7 @@ export class MemoryStore implements Store {
     return true;
   }
 
-  async upsertUserTunnels(userId: string, deviceName: string, servers: Array<{ slug: string; name: string; toolsCount?: number }>): Promise<void> {
+  async upsertUserTunnels(userId: string, deviceName: string, servers: Array<{ slug: string; name: string; deviceName?: string; toolsCount?: number }>): Promise<void> {
     for (const t of this.tunnels.values()) {
       if (t.userId === userId) t.status = "offline";
     }
@@ -929,7 +952,7 @@ export class MemoryStore implements Store {
         userId,
         slug,
         displayName: s.name,
-        deviceName,
+        deviceName: s.deviceName || deviceName,
         status: "online",
         toolsCount: s.toolsCount ?? 0,
         lastConnectedAt: new Date(),
@@ -953,7 +976,7 @@ export class MemoryStore implements Store {
 
   async createMcpConfig(
     userId: string,
-    data: { slug: string; displayName: string; command: string; args: string[]; env: Record<string, string>; enabled?: boolean }
+    data: { slug: string; displayName: string; transport?: "stdio" | "http"; command?: string; args?: string[]; env?: Record<string, string>; url?: string; headers?: Record<string, string>; enabled?: boolean }
   ): Promise<McpConfigRecord> {
     const slug = data.slug.toLowerCase();
     for (const c of this.mcpConfigs.values()) {
@@ -965,9 +988,12 @@ export class MemoryStore implements Store {
       userId,
       slug,
       displayName: data.displayName,
-      command: data.command,
-      args: data.args,
-      env: data.env,
+      transport: data.transport === "http" ? "http" : "stdio",
+      command: data.command || "",
+      args: data.args || [],
+      env: data.env || {},
+      url: data.url || "",
+      headers: data.headers || {},
       enabled: data.enabled ?? true,
       createdAt: now,
       updatedAt: now,
@@ -979,15 +1005,18 @@ export class MemoryStore implements Store {
   async updateMcpConfig(
     userId: string,
     id: string,
-    data: Partial<{ slug: string; displayName: string; command: string; args: string[]; env: Record<string, string>; enabled: boolean }>
+    data: Partial<{ slug: string; displayName: string; transport: "stdio" | "http"; command: string; args: string[]; env: Record<string, string>; url: string; headers: Record<string, string>; enabled: boolean }>
   ): Promise<McpConfigRecord | null> {
     const cur = this.mcpConfigs.get(id);
     if (!cur || cur.userId !== userId) return null;
     if (data.slug !== undefined) cur.slug = data.slug.toLowerCase();
     if (data.displayName !== undefined) cur.displayName = data.displayName;
+    if (data.transport !== undefined) cur.transport = data.transport;
     if (data.command !== undefined) cur.command = data.command;
     if (data.args !== undefined) cur.args = data.args;
     if (data.env !== undefined) cur.env = data.env;
+    if (data.url !== undefined) cur.url = data.url;
+    if (data.headers !== undefined) cur.headers = data.headers;
     if (data.enabled !== undefined) cur.enabled = data.enabled;
     cur.updatedAt = new Date();
     return cur;

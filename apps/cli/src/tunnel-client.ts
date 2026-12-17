@@ -6,6 +6,8 @@ import {
   type ManagedServerSpec,
   type RegisteredServer,
 } from "./protocol.js";
+import type { McpBridge } from "./bridge.js";
+import { HttpBridge } from "./http-bridge.js";
 import { StdioBridge } from "./stdio-bridge.js";
 
 export interface TunnelClientOptions {
@@ -13,14 +15,14 @@ export interface TunnelClientOptions {
   agentKey: string;
   deviceName?: string;
   localOnly?: boolean;
-  bridges: Map<string, StdioBridge>;
+  bridges: Map<string, McpBridge>;
   onRegistered?: (endpoints: Array<{ slug: string; url: string }>) => void;
   onSynced?: (activeSlugs: string[]) => void;
 }
 
 interface ManagedEntry {
   signature: string;
-  bridge: StdioBridge;
+  bridge: McpBridge;
 }
 
 export class TunnelClient {
@@ -72,8 +74,8 @@ export class TunnelClient {
     }
   }
 
-  private getAllActiveBridges(): Map<string, StdioBridge> {
-    const merged = new Map<string, StdioBridge>();
+  private getAllActiveBridges(): Map<string, McpBridge> {
+    const merged = new Map<string, McpBridge>();
     for (const [slug, b] of this.opts.bridges.entries()) {
       merged.set(slug.toLowerCase(), b);
     }
@@ -93,6 +95,7 @@ export class TunnelClient {
     const servers: RegisteredServer[] = [...active.values()].map((b) => ({
       slug: b.slug,
       name: b.name,
+      transport: b.transport,
       status: b.status,
       lastError: b.lastError,
     }));
@@ -105,6 +108,18 @@ export class TunnelClient {
     });
   }
 
+  private specSignature(spec: ManagedServerSpec): string {
+    return JSON.stringify([
+      spec.transport,
+      spec.name,
+      spec.command,
+      spec.args,
+      spec.env,
+      spec.url,
+      spec.headers,
+    ]);
+  }
+
   private applyServerSync(specs: ManagedServerSpec[]): void {
     if (this.opts.localOnly) return;
 
@@ -115,7 +130,7 @@ export class TunnelClient {
 
     for (const [slug, entry] of [...this.managed.entries()]) {
       const next = desired.get(slug);
-      const nextSig = next ? JSON.stringify([next.name, next.command, next.args, next.env]) : "";
+      const nextSig = next ? this.specSignature(next) : "";
       if (!next || nextSig !== entry.signature) {
         console.log(`[slipport:sync] Stopping "${slug}"`);
         entry.bridge.stop();
@@ -125,18 +140,34 @@ export class TunnelClient {
 
     for (const [slug, spec] of desired.entries()) {
       if (this.managed.has(slug)) continue;
-      const sig = JSON.stringify([spec.name, spec.command, spec.args, spec.env]);
-      console.log(`[slipport:sync] Starting "${slug}" -> ${spec.command} ${spec.args.join(" ")}`.trim());
-      const bridge = new StdioBridge(
-        slug,
-        {
-          name: spec.name,
-          command: spec.command,
-          args: spec.args,
-          env: spec.env,
-        },
-        () => this.scheduleStatusPush()
-      );
+      const sig = this.specSignature(spec);
+      let bridge: McpBridge;
+      if (spec.transport === "http") {
+        console.log(`[slipport:sync] Connecting HTTP "${slug}" -> ${spec.url}`);
+        bridge = new HttpBridge(
+          slug,
+          {
+            name: spec.name,
+            transport: "http",
+            url: spec.url,
+            headers: spec.headers,
+          },
+          () => this.scheduleStatusPush()
+        );
+      } else {
+        console.log(`[slipport:sync] Starting "${slug}" -> ${spec.command} ${spec.args.join(" ")}`.trim());
+        bridge = new StdioBridge(
+          slug,
+          {
+            name: spec.name,
+            transport: "stdio",
+            command: spec.command,
+            args: spec.args,
+            env: spec.env,
+          },
+          () => this.scheduleStatusPush()
+        );
+      }
       bridge.start();
       this.managed.set(slug, { signature: sig, bridge });
     }
@@ -211,11 +242,15 @@ export class TunnelClient {
         }
 
         try {
-          const result = await bridge.sendRpc(msg.body);
+          const result = await bridge.sendRpc(msg.body, 45_000, {
+            method: msg.method,
+            headers: msg.headers,
+          });
           this.send({
             type: "mcp_response",
             reqId: msg.reqId,
             status: result.status,
+            headers: result.headers,
             body: result.body,
           });
         } catch (err: any) {
@@ -233,9 +268,15 @@ export class TunnelClient {
       }
     });
 
-    ws.on("close", () => {
+    ws.on("close", (code, reasonBuf) => {
       if (this.pingTimer) clearInterval(this.pingTimer);
       if (this.stopped) return;
+      const reason = reasonBuf?.toString("utf8") || "";
+      if (code === 4001 || code === 4003) {
+        console.error(`[slipport] Connection closed by gateway (${code}): ${reason || "disconnected"}`);
+        this.stop();
+        return;
+      }
       this.scheduleReconnect();
     });
 

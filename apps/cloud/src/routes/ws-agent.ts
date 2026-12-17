@@ -72,16 +72,31 @@ function handleAgentConnection(
 
     const msg = parsed.data;
     if (msg.type === "register") {
-      const limitedServers = msg.servers.slice(0, config.maxTunnelsPerUser);
+      const existingOtherSlugs = new Set(
+        hub
+          .getUserSessions(userId)
+          .filter((s) => s.ws !== ws)
+          .flatMap((s) => [...s.servers.keys()])
+      );
+      const remainingBudget = Math.max(0, config.maxTunnelsPerUser - existingOtherSlugs.size);
+      const allowedServers: typeof msg.servers = [];
+      for (const srv of msg.servers) {
+        const slug = srv.slug.toLowerCase();
+        if (existingOtherSlugs.has(slug) || allowedServers.length < remainingBudget) {
+          allowedServers.push(srv);
+        }
+      }
+
       const localOnly = Boolean(msg.localOnly);
-      hub.registerSession(userId, msg.deviceName, ws, limitedServers, localOnly);
-      await store.upsertUserTunnels(userId, msg.deviceName, limitedServers);
+      hub.registerSession(userId, msg.deviceName, ws, allowedServers, localOnly);
+      const aggregated = hub.getAggregatedUserServers(userId);
+      await store.upsertUserTunnels(userId, msg.deviceName, aggregated);
 
       hub.send(ws, {
         type: "registered",
         userId,
         publicUrl: config.publicUrl,
-        endpoints: limitedServers.map((s) => ({
+        endpoints: allowedServers.map((s) => ({
           slug: s.slug.toLowerCase(),
           url: `${config.publicUrl}/${s.slug.toLowerCase()}/mcp`,
         })),
@@ -95,9 +110,12 @@ function handleAgentConnection(
           id: c.id,
           slug: c.slug,
           name: c.displayName,
+          transport: c.transport,
           command: c.command,
           args: c.args,
           env: c.env,
+          url: c.url,
+          headers: c.headers,
           enabled: c.enabled,
         }));
         hub.send(ws, { type: "sync_servers", servers: specs });
@@ -105,13 +123,18 @@ function handleAgentConnection(
       return;
     }
 
-    hub.handleAgentMessage(userId, msg);
+    hub.handleAgentMessage(userId, msg, ws);
   });
 
   ws.on("close", async () => {
     const removed = hub.unregisterSession(userId, ws);
     if (removed) {
-      await store.markUserTunnelsOffline(userId);
+      const remaining = hub.getAggregatedUserServers(userId);
+      if (remaining.length > 0) {
+        await store.upsertUserTunnels(userId, remaining[0].deviceName, remaining);
+      } else {
+        await store.markUserTunnelsOffline(userId);
+      }
     }
   });
 }

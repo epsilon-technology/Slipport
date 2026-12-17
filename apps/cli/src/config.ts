@@ -9,9 +9,12 @@ export interface Credentials {
 
 export interface LocalServerConfig {
   name?: string;
-  command: string;
+  transport?: "stdio" | "http";
+  command?: string;
   args?: string[];
   env?: Record<string, string>;
+  url?: string;
+  headers?: Record<string, string>;
 }
 
 export interface RelayConfigFile {
