@@ -41,6 +41,10 @@ const BRAND_MARK = `<svg width="26" height="26" viewBox="0 0 64 64" fill="none" 
   <path d="M 20 46 L 40 46 A 8 8 0 0 0 48 38 A 8 8 0 0 0 40 30 L 28 30" stroke="#8d8a82" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round"/>
 </svg>`;
 
+const GITHUB_REPO_URL = "https://github.com/epsilon-technology/Slipport";
+
+const GITHUB_ICON = `<svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2C6.477 2 2 6.484 2 12.017c0 4.425 2.865 8.18 6.839 9.504.5.092.682-.217.682-.483 0-.237-.008-.868-.013-1.703-2.782.605-3.369-1.343-3.369-1.343-.454-1.158-1.11-1.466-1.11-1.466-.908-.62.069-.608.069-.608 1.003.07 1.53 1.032 1.53 1.032.892 1.53 2.341 1.088 2.91.832.092-.647.35-1.088.636-1.338-2.22-.253-4.555-1.113-4.555-4.951 0-1.093.39-1.988 1.029-2.688-.103-.253-.446-1.272.098-2.65 0 0 .84-.27 2.75 1.026A9.564 9.564 0 0 1 12 6.844a9.59 9.59 0 0 1 2.504.337c1.909-1.296 2.747-1.027 2.747-1.027.546 1.379.202 2.398.1 2.651.64.7 1.028 1.595 1.028 2.688 0 3.848-2.339 4.695-4.566 4.943.359.309.678.92.678 1.855 0 1.338-.012 2.419-.012 2.747 0 .268.18.58.688.482A10.02 10.02 0 0 0 22 12.017C22 6.484 17.522 2 12 2Z"/></svg>`;
+
 interface PageMeta {
   title: string;
   exactTitle?: boolean;
@@ -403,6 +407,7 @@ export function renderLandingPage(opts: {
           </nav>
           <div class="flex items-center gap-2.5 sm:gap-3">
             <a href="/docs" class="md:hidden text-sm font-medium text-[#474540] hover:text-[#1c1b18] px-2 py-2">Docs</a>
+            <a href="${GITHUB_REPO_URL}" target="_blank" rel="noopener noreferrer" aria-label="Slipport on GitHub" title="GitHub Repository" class="inline-flex items-center justify-center text-[#62605b] hover:text-[#1c1b18] p-2 rounded-lg transition">${GITHUB_ICON}</a>
             ${
               opts.isLoggedIn
                 ? `<a href="/dashboard" class="btn-primary text-sm font-medium px-4 sm:px-5 py-2.5 rounded-xl">Go to Dashboard →</a>`
@@ -428,9 +433,13 @@ export function renderLandingPage(opts: {
               Expose Blender, Postgres, Filesystem, or any local stdio MCP to Claude, Gemini &amp; Cursor—with built-in OAuth 2.1, zero port forwarding, and a clean web console.
             </p>
 
-            <div class="mt-10 flex flex-wrap items-center justify-center gap-4">
+            <div class="mt-10 flex flex-wrap items-center justify-center gap-3.5">
               <a href="${opts.isLoggedIn ? "/dashboard" : "/register"}" class="btn-primary text-sm sm:text-base font-medium px-8 py-3.5 rounded-xl">
                 ${opts.isLoggedIn ? "Go to Dashboard" : "Start free — no card required"}
+              </a>
+              <a href="${GITHUB_REPO_URL}" target="_blank" rel="noopener noreferrer" class="btn-secondary text-sm sm:text-base font-medium px-6 py-3.5 rounded-xl inline-flex items-center gap-2.5">
+                ${GITHUB_ICON}
+                <span>View on GitHub</span>
               </a>
             </div>
 
@@ -639,6 +648,7 @@ export function renderLandingPage(opts: {
             <a href="#security" class="hover:text-[#1c1b18] transition">Security</a>
             <a href="#faq" class="hover:text-[#1c1b18] transition">FAQ</a>
             <a href="/docs" class="hover:text-[#1c1b18] font-medium text-[#1c1b18] transition">Docs</a>
+            <a href="${GITHUB_REPO_URL}" target="_blank" rel="noopener noreferrer" class="hover:text-[#1c1b18] transition inline-flex items-center gap-1.5">GitHub</a>
             <a href="${opts.isLoggedIn ? "/dashboard" : "/login"}" class="hover:text-[#1c1b18] transition">${opts.isLoggedIn ? "Console" : "Sign in"}</a>
           </nav>
         </div>
@@ -728,8 +738,6 @@ export function renderLandingPage(opts: {
     </script>`
   );
 }
-
-const GITHUB_ICON = `<svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2C6.477 2 2 6.484 2 12.017c0 4.425 2.865 8.18 6.839 9.504.5.092.682-.217.682-.483 0-.237-.008-.868-.013-1.703-2.782.605-3.369-1.343-3.369-1.343-.454-1.158-1.11-1.466-1.11-1.466-.908-.62.069-.608.069-.608 1.003.07 1.53 1.032 1.53 1.032.892 1.53 2.341 1.088 2.91.832.092-.647.35-1.088.636-1.338-2.22-.253-4.555-1.113-4.555-4.951 0-1.093.39-1.988 1.029-2.688-.103-.253-.446-1.272.098-2.65 0 0 .84-.27 2.75 1.026A9.564 9.564 0 0 1 12 6.844a9.59 9.59 0 0 1 2.504.337c1.909-1.296 2.747-1.027 2.747-1.027.546 1.379.202 2.398.1 2.651.64.7 1.028 1.595 1.028 2.688 0 3.848-2.339 4.695-4.566 4.943.359.309.678.92.678 1.855 0 1.338-.012 2.419-.012 2.747 0 .268.18.58.688.482A10.02 10.02 0 0 0 22 12.017C22 6.484 17.522 2 12 2Z"/></svg>`;
 
 const GOOGLE_ICON = `<svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path fill="#4285F4" d="M23.49 12.27c0-.79-.07-1.54-.2-2.27H12v4.3h6.45a5.52 5.52 0 0 1-2.39 3.62v3h3.87c2.26-2.08 3.56-5.15 3.56-8.65Z"/><path fill="#34A853" d="M12 24c3.24 0 5.95-1.07 7.93-2.91l-3.87-3c-1.07.72-2.45 1.15-4.06 1.15-3.12 0-5.77-2.11-6.72-4.95H1.29v3.1A12 12 0 0 0 12 24Z"/><path fill="#FBBC05" d="M5.28 14.29A7.22 7.22 0 0 1 4.9 12c0-.79.14-1.56.38-2.29v-3.1H1.29A12 12 0 0 0 0 12c0 1.94.46 3.77 1.29 5.39l3.99-3.1Z"/><path fill="#EA4335" d="M12 4.75c1.76 0 3.34.61 4.58 1.8l3.44-3.44C17.95 1.19 15.24 0 12 0A12 12 0 0 0 1.29 6.61l3.99 3.1c.95-2.84 3.6-4.96 6.72-4.96Z"/></svg>`;
 
@@ -932,6 +940,7 @@ export function renderDashboardPage(opts: {
             </div>
             <div class="flex items-center gap-3 sm:gap-4 text-sm">
               ${opts.isAdmin ? `<a href="/admin" class="text-xs font-medium bg-[#eff4ff] border border-[#dbeafe] text-[#1d4ed8] px-3 py-1.5 rounded-lg hover:bg-[#dbeafe] transition">Admin</a>` : ""}
+              <a href="${GITHUB_REPO_URL}" target="_blank" rel="noopener noreferrer" class="hidden sm:inline text-xs text-[#62605b] hover:text-[#1c1b18] transition">GitHub</a>
               <a href="/docs" class="hidden sm:inline text-xs text-[#62605b] hover:text-[#1c1b18] transition">Docs</a>
               <a href="/" class="hidden sm:inline text-xs text-[#62605b] hover:text-[#1c1b18] transition">Home</a>
               <a href="/device" class="text-xs font-medium text-[#474540] bg-[#f4f2ee] hover:bg-[#e9e6e0] px-3.5 py-2 rounded-lg transition">Approve CLI</a>
@@ -2951,6 +2960,7 @@ export function renderDocsPage(opts: {
             <a href="#troubleshooting" class="hover:text-[#1c1b18] transition">Troubleshooting</a>
           </nav>
           <div class="flex items-center gap-3">
+            <a href="${GITHUB_REPO_URL}" target="_blank" rel="noopener noreferrer" aria-label="Slipport on GitHub" title="GitHub Repository" class="inline-flex items-center justify-center text-[#62605b] hover:text-[#1c1b18] p-2 rounded-lg transition">${GITHUB_ICON}</a>
             ${
               opts.isLoggedIn
                 ? `<a href="/dashboard" class="btn-primary text-sm font-medium px-5 py-2.5 rounded-xl">Open Console →</a>`
@@ -3217,6 +3227,7 @@ export function renderDocsPage(opts: {
           <div class="flex items-center gap-6">
             <a href="/" class="hover:text-[#1c1b18]">Home</a>
             <a href="/docs" class="hover:text-[#1c1b18] font-medium text-[#1c1b18]">Docs</a>
+            <a href="${GITHUB_REPO_URL}" target="_blank" rel="noopener noreferrer" class="hover:text-[#1c1b18]">GitHub</a>
             <a href="/dashboard" class="hover:text-[#1c1b18]">Console</a>
           </div>
         </div>
