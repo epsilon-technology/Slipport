@@ -2590,11 +2590,11 @@ export function renderDashboardPage(opts: {
             body: JSON.stringify({ slug, enabled: nextEnabled })
           });
           if (!res.ok) throw new Error('Failed to update router connection');
-          toast(nextEnabled ? "Connected '" + slug + "' to MCP Router" : "Disconnected '" + slug + "' from MCP Router");
+          showToast(nextEnabled ? "Connected '" + slug + "' to MCP Router" : "Disconnected '" + slug + "' from MCP Router");
         } catch (err) {
           if (target) target.routerEnabled = !nextEnabled;
           renderRouterView();
-          toast(err.message || 'Failed to update router connection', true);
+          showToast(err.message || 'Failed to update router connection', 'error');
         }
       }
 
@@ -2612,10 +2612,10 @@ export function renderDashboardPage(opts: {
             body: JSON.stringify({ disabledSlugs })
           });
           if (!res.ok) throw new Error('Failed to update router connections');
-          toast(connectAll ? 'Connected all servers to MCP Router' : 'Disconnected all servers from MCP Router');
+          showToast(connectAll ? 'Connected all servers to MCP Router' : 'Disconnected all servers from MCP Router');
         } catch (err) {
           await loadAll();
-          toast(err.message || 'Failed to update router connections', true);
+          showToast(err.message || 'Failed to update router connections', 'error');
         }
       }
 
