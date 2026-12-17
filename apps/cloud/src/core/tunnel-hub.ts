@@ -8,6 +8,7 @@ import type {
 import { randomId } from "./crypto.js";
 
 export interface TunnelSession {
+  sessionId: string;
   userId: string;
   deviceName: string;
   ws: WebSocket;
@@ -18,6 +19,7 @@ export interface TunnelSession {
 }
 
 interface PendingRequest {
+  sessionId: string;
   resolve: (res: { status: number; headers?: Record<string, string>; body: unknown }) => void;
   reject: (err: Error) => void;
   timer: NodeJS.Timeout;
@@ -30,7 +32,8 @@ interface Waiter {
 }
 
 export class TunnelHub {
-  private sessions = new Map<string, TunnelSession>();
+  private sessionsByUser = new Map<string, Map<string, TunnelSession>>();
+  private sessionByWs = new Map<WebSocket, TunnelSession>();
   private pending = new Map<string, PendingRequest>();
   private reconnectWaiters = new Map<string, Waiter[]>();
   private heartbeatInterval: NodeJS.Timeout;
@@ -38,10 +41,10 @@ export class TunnelHub {
   constructor() {
     this.heartbeatInterval = setInterval(() => {
       const now = Date.now();
-      for (const [userId, session] of this.sessions.entries()) {
+      for (const session of [...this.sessionByWs.values()]) {
         if (now - session.lastHeartbeatAt > 75_000) {
+          this.removeSession(session);
           session.ws.terminate();
-          this.sessions.delete(userId);
           continue;
         }
         if (session.ws.readyState === session.ws.OPEN) {
@@ -52,6 +55,34 @@ export class TunnelHub {
     this.heartbeatInterval.unref();
   }
 
+  private removeSession(session: TunnelSession): void {
+    this.sessionByWs.delete(session.ws);
+    const userSessions = this.sessionsByUser.get(session.userId);
+    if (userSessions) {
+      userSessions.delete(session.sessionId);
+      if (userSessions.size === 0) {
+        this.sessionsByUser.delete(session.userId);
+      }
+    }
+    for (const [reqId, p] of this.pending.entries()) {
+      if (p.sessionId === session.sessionId) {
+        clearTimeout(p.timer);
+        this.pending.delete(reqId);
+        p.resolve({
+          status: 503,
+          body: {
+            jsonrpc: "2.0",
+            error: {
+              code: -32001,
+              message: "Local Slipport agent disconnected before responding.",
+            },
+            id: null,
+          },
+        });
+      }
+    }
+  }
+
   registerSession(
     userId: string,
     deviceName: string,
@@ -59,26 +90,39 @@ export class TunnelHub {
     servers: RegisteredServer[],
     localOnly = false
   ): TunnelSession {
-    const existing = this.sessions.get(userId);
-    if (existing && existing.ws !== ws && existing.ws.readyState === existing.ws.OPEN) {
-      existing.ws.close(4000, "Replaced by newer tunnel connection");
-    }
-
     const serverMap = new Map<string, RegisteredServer>();
     for (const s of servers) {
       serverMap.set(s.slug.toLowerCase(), s);
     }
 
-    const session: TunnelSession = {
-      userId,
-      deviceName,
-      ws,
-      servers: serverMap,
-      localOnly,
-      connectedAt: existing?.ws === ws ? existing.connectedAt : Date.now(),
-      lastHeartbeatAt: Date.now(),
-    };
-    this.sessions.set(userId, session);
+    const existingForWs = this.sessionByWs.get(ws);
+    let session: TunnelSession;
+    if (existingForWs && existingForWs.userId === userId) {
+      existingForWs.deviceName = deviceName;
+      existingForWs.servers = serverMap;
+      existingForWs.localOnly = localOnly;
+      existingForWs.lastHeartbeatAt = Date.now();
+      session = existingForWs;
+    } else {
+      const sessionId = randomId("tunws", 8);
+      session = {
+        sessionId,
+        userId,
+        deviceName,
+        ws,
+        servers: serverMap,
+        localOnly,
+        connectedAt: Date.now(),
+        lastHeartbeatAt: Date.now(),
+      };
+      this.sessionByWs.set(ws, session);
+      let userMap = this.sessionsByUser.get(userId);
+      if (!userMap) {
+        userMap = new Map();
+        this.sessionsByUser.set(userId, userMap);
+      }
+      userMap.set(sessionId, session);
+    }
 
     const waiters = this.reconnectWaiters.get(userId);
     if (waiters) {
@@ -93,46 +137,74 @@ export class TunnelHub {
   }
 
   pushServerSync(userId: string, servers: ManagedServerSpec[]): boolean {
-    const session = this.sessions.get(userId);
-    if (!session || session.ws.readyState !== session.ws.OPEN || session.localOnly) {
-      return false;
+    const userSessions = this.sessionsByUser.get(userId);
+    if (!userSessions) return false;
+    let pushed = false;
+    for (const session of userSessions.values()) {
+      if (session.ws.readyState === session.ws.OPEN && !session.localOnly) {
+        this.send(session.ws, {
+          type: "sync_servers",
+          servers,
+        });
+        pushed = true;
+      }
     }
-    this.send(session.ws, {
-      type: "sync_servers",
-      servers,
-    });
-    return true;
+    return pushed;
   }
 
   unregisterSession(userId: string, ws: WebSocket): boolean {
-    const existing = this.sessions.get(userId);
-    if (existing && existing.ws === ws) {
-      this.sessions.delete(userId);
+    const session = this.sessionByWs.get(ws);
+    if (session && session.userId === userId) {
+      this.removeSession(session);
       return true;
     }
     return false;
   }
 
+  getUserSessions(userId: string): TunnelSession[] {
+    const userMap = this.sessionsByUser.get(userId);
+    if (!userMap) return [];
+    return [...userMap.values()].filter((s) => s.ws.readyState === s.ws.OPEN);
+  }
+
   getSession(userId: string): TunnelSession | undefined {
-    return this.sessions.get(userId);
+    const open = this.getUserSessions(userId);
+    return open.length > 0 ? open[open.length - 1] : undefined;
+  }
+
+  getAggregatedUserServers(userId: string): Array<RegisteredServer & { deviceName: string }> {
+    const open = this.getUserSessions(userId).sort((a, b) => a.connectedAt - b.connectedAt);
+    const merged = new Map<string, RegisteredServer & { deviceName: string }>();
+    for (const sess of open) {
+      for (const [slug, srv] of sess.servers.entries()) {
+        const prev = merged.get(slug);
+        if (!prev || prev.status === "error" || srv.status !== "error") {
+          merged.set(slug, { ...srv, deviceName: sess.deviceName });
+        }
+      }
+    }
+    return [...merged.values()];
   }
 
   listSessions(): TunnelSession[] {
-    return [...this.sessions.values()];
+    return [...this.sessionByWs.values()].filter((s) => s.ws.readyState === s.ws.OPEN);
   }
 
   disconnectUser(userId: string, reason = "Disconnected by administrator"): boolean {
-    const session = this.sessions.get(userId);
-    if (!session) return false;
-    this.sessions.delete(userId);
-    if (session.ws.readyState === session.ws.OPEN || session.ws.readyState === session.ws.CONNECTING) {
-      session.ws.close(4001, reason);
+    const userMap = this.sessionsByUser.get(userId);
+    if (!userMap || userMap.size === 0) return false;
+    const list = [...userMap.values()];
+    for (const session of list) {
+      this.removeSession(session);
+      if (session.ws.readyState === session.ws.OPEN || session.ws.readyState === session.ws.CONNECTING) {
+        session.ws.close(4001, reason);
+      }
     }
     return true;
   }
 
-  handleAgentMessage(userId: string, msg: AgentToCloudMessage): void {
-    const session = this.sessions.get(userId);
+  handleAgentMessage(userId: string, msg: AgentToCloudMessage, ws?: WebSocket): void {
+    const session = (ws ? this.sessionByWs.get(ws) : undefined) || this.getSession(userId);
     if (session) {
       session.lastHeartbeatAt = Date.now();
     }
@@ -160,8 +232,8 @@ export class TunnelHub {
   }
 
   private waitForSession(userId: string, graceMs = 4000): Promise<TunnelSession | null> {
-    const existing = this.sessions.get(userId);
-    if (existing && existing.ws.readyState === existing.ws.OPEN) {
+    const existing = this.getSession(userId);
+    if (existing) {
       return Promise.resolve(existing);
     }
     return new Promise((resolve) => {
@@ -182,6 +254,15 @@ export class TunnelHub {
     });
   }
 
+  private findSessionForSlug(userId: string, normalizedSlug: string): TunnelSession | null {
+    const sessions = this.getUserSessions(userId).filter((s) => s.servers.has(normalizedSlug));
+    if (sessions.length === 0) return null;
+    const healthy = sessions.filter((s) => s.servers.get(normalizedSlug)?.status !== "error");
+    const candidates = healthy.length > 0 ? healthy : sessions;
+    candidates.sort((a, b) => b.connectedAt - a.connectedAt);
+    return candidates[0];
+  }
+
   async forwardMcpRequest(params: {
     userId: string;
     slug: string;
@@ -190,8 +271,8 @@ export class TunnelHub {
     body: unknown;
     timeoutMs?: number;
   }): Promise<{ status: number; headers?: Record<string, string>; body: unknown }> {
-    const session = await this.waitForSession(params.userId, 3000);
-    if (!session || session.ws.readyState !== session.ws.OPEN) {
+    const firstAvailable = await this.waitForSession(params.userId, 3000);
+    if (!firstAvailable) {
       return {
         status: 503,
         body: {
@@ -206,14 +287,15 @@ export class TunnelHub {
     }
 
     const normalizedSlug = params.slug.toLowerCase();
-    if (!session.servers.has(normalizedSlug)) {
+    const session = this.findSessionForSlug(params.userId, normalizedSlug);
+    if (!session || session.ws.readyState !== session.ws.OPEN) {
       return {
         status: 404,
         body: {
           jsonrpc: "2.0",
           error: {
             code: -32004,
-            message: `MCP server '${params.slug}' is not active on the connected local agent.`,
+            message: `MCP server '${params.slug}' is not active on any connected local agent.`,
           },
           id: null,
         },
@@ -239,7 +321,7 @@ export class TunnelHub {
         });
       }, timeoutMs);
 
-      this.pending.set(reqId, { resolve, reject, timer });
+      this.pending.set(reqId, { sessionId: session.sessionId, resolve, reject, timer });
 
       this.send(session.ws, {
         type: "mcp_request",
@@ -260,9 +342,10 @@ export class TunnelHub {
 
   close(): void {
     clearInterval(this.heartbeatInterval);
-    for (const session of this.sessions.values()) {
+    for (const session of [...this.sessionByWs.values()]) {
       session.ws.close(1001, "Server shutting down");
     }
-    this.sessions.clear();
+    this.sessionsByUser.clear();
+    this.sessionByWs.clear();
   }
 }

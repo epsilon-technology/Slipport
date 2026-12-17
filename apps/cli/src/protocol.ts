@@ -1,8 +1,12 @@
 import { z } from "zod";
 
+export const McpTransportSchema = z.enum(["stdio", "http"]);
+export type McpTransport = z.infer<typeof McpTransportSchema>;
+
 export const RegisteredServerSchema = z.object({
   slug: z.string().min(1).max(64).regex(/^[a-z0-9][a-z0-9-_]*$/i),
   name: z.string().min(1).max(120),
+  transport: McpTransportSchema.optional(),
   toolsCount: z.number().int().nonnegative().optional(),
   status: z.enum(["running", "error"]).optional(),
   lastError: z.string().max(400).nullable().optional(),
@@ -14,9 +18,12 @@ export const ManagedServerSpecSchema = z.object({
   id: z.string(),
   slug: z.string().min(1).max(64),
   name: z.string().min(1).max(120),
-  command: z.string().min(1).max(255),
+  transport: McpTransportSchema.default("stdio"),
+  command: z.string().max(255).default(""),
   args: z.array(z.string()).default([]),
   env: z.record(z.string()).default({}),
+  url: z.string().max(2048).default(""),
+  headers: z.record(z.string()).default({}),
   enabled: z.boolean().default(true),
 });
 

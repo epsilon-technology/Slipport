@@ -125,9 +125,12 @@ async function syncUserConfigsToAgent(store: Store, hub: TunnelHub, config: AppC
     id: c.id,
     slug: c.slug,
     name: c.displayName,
+    transport: c.transport,
     command: c.command,
     args: c.args,
     env: c.env,
+    url: c.url,
+    headers: c.headers,
     enabled: c.enabled,
   }));
   return hub.pushServerSync(userId, specs);
@@ -303,7 +306,7 @@ export function createDashboardRoutes(store: Store, config: AppConfig, hub: Tunn
 
 > Local-to-Remote Model Context Protocol (MCP) Server Tunnel with built-in OAuth 2.1, PKCE S256, Dynamic Client Registration (DCR), and zero inbound port forwarding.
 
-Slipport lets developers expose local stdio MCP servers (such as Blender, PostgreSQL, Filesystem, or GitHub) as secure Streamable HTTP remote endpoints for Claude Web & Mobile, Google Gemini, ChatGPT, Cursor, and n8n.
+Slipport lets developers expose local stdio and HTTP/SSE MCP servers (such as Blender, PostgreSQL, Filesystem, GitHub, or local HTTP services) as secure Streamable HTTP remote endpoints for Claude Web & Mobile, Google Gemini, ChatGPT, Cursor, and n8n.
 
 ## Key Links
 - [Home & Overview](${config.publicUrl}/): Architecture, ngrok/cloudflared comparison, security model, and FAQ.
@@ -313,6 +316,7 @@ Slipport lets developers expose local stdio MCP servers (such as Blender, Postgr
 - \`npx slipport login\` — Authenticate local machine via browser Device Flow.
 - \`npx slipport up\` — Connect outbound TLS WebSocket (port 443) and sync MCP servers from the web console.
 - \`npx slipport up <slug> -- <cmd> [args...]\` — Expose a single local stdio command immediately.
+- \`npx slipport up <slug> --http <url>\` — Expose a local HTTP/SSE MCP server immediately.
 - \`npx slipport up --local-only\` — Run only servers defined in local \`slipport.json\`.
 
 ## Security & Protocol Standards
@@ -360,25 +364,39 @@ Slipport lets developers expose local stdio MCP servers (such as Blender, Postgr
     return user;
   };
 
+  const isValidHttpUrl = (raw: string): boolean => {
+    try {
+      const u = new URL(raw);
+      return u.protocol === "http:" || u.protocol === "https:";
+    } catch {
+      return false;
+    }
+  };
+
   // --- Dashboard-Managed MCP Servers CRUD (auto-syncs to connected CLI) ---
   app.get("/api/servers", async (c) => {
     const user = await requireUser(c);
     if (!user) return c.json({ error: "unauthorized" }, 401);
 
     const configs = await store.listMcpConfigs(user.id);
-    const session = hub.getSession(user.id);
-    const liveSlugs = session ? [...session.servers.keys()] : [];
+    const sessions = hub.getUserSessions(user.id);
+    const aggregated = hub.getAggregatedUserServers(user.id);
+    const liveMap = new Map(aggregated.map((s) => [s.slug.toLowerCase(), s]));
+    const liveSlugs = [...liveMap.keys()];
 
-    // Mask env values for display while returning keys
+    // Mask env and header values for display while returning keys
     const servers = configs.map((cfg) => {
-      const live = session?.servers.get(cfg.slug.toLowerCase());
+      const live = liveMap.get(cfg.slug.toLowerCase());
       return {
         id: cfg.id,
         slug: cfg.slug,
         displayName: cfg.displayName,
+        transport: cfg.transport,
         command: cfg.command,
         args: cfg.args,
         envKeys: Object.keys(cfg.env),
+        targetUrl: cfg.url,
+        headerKeys: Object.keys(cfg.headers),
         enabled: cfg.enabled,
         online: Boolean(live && live.status !== "error"),
         runtimeStatus: live?.status || null,
@@ -389,30 +407,40 @@ Slipport lets developers expose local stdio MCP servers (such as Blender, Postgr
 
     // Also surface any local-only servers registered directly by CLI that aren't in mcp_configs
     const configuredSlugs = new Set(configs.map((c) => c.slug.toLowerCase()));
-    const localOnlyServers = session
-      ? [...session.servers.values()]
-          .filter((s) => !configuredSlugs.has(s.slug.toLowerCase()))
-          .map((s) => ({
-            id: `local_${s.slug}`,
-            slug: s.slug.toLowerCase(),
-            displayName: s.name,
-            command: "(local CLI)",
-            args: [],
-            envKeys: [],
-            enabled: true,
-            online: s.status !== "error",
-            runtimeStatus: s.status || "running",
-            lastError: s.lastError || null,
-            localOnly: true,
-            url: `${config.publicUrl}/${s.slug.toLowerCase()}/mcp`,
-          }))
-      : [];
+    const localOnlyServers = aggregated
+      .filter((s) => !configuredSlugs.has(s.slug.toLowerCase()))
+      .map((s) => ({
+        id: `local_${s.slug}`,
+        slug: s.slug.toLowerCase(),
+        displayName: s.name,
+        transport: s.transport || "stdio",
+        command: s.transport === "http" ? "" : "(local CLI)",
+        args: [],
+        envKeys: [],
+        targetUrl: s.transport === "http" ? "(local CLI HTTP)" : "",
+        headerKeys: [],
+        enabled: true,
+        online: s.status !== "error",
+        runtimeStatus: s.status || "running",
+        lastError: s.lastError || null,
+        localOnly: true,
+        deviceName: s.deviceName,
+        url: `${config.publicUrl}/${s.slug.toLowerCase()}/mcp`,
+      }));
+
+    const deviceName =
+      sessions.length === 0
+        ? null
+        : sessions.length === 1
+          ? sessions[0].deviceName
+          : `${sessions.length} agents (${sessions.map((s) => s.deviceName).join(", ")})`;
 
     return c.json({
       agent: {
-        connected: Boolean(session),
-        deviceName: session?.deviceName || null,
-        localOnly: session?.localOnly || false,
+        connected: sessions.length > 0,
+        deviceName,
+        sessionCount: sessions.length,
+        localOnly: sessions.length > 0 && sessions.every((s) => s.localOnly),
       },
       liveSlugs,
       servers: [...servers, ...localOnlyServers],
@@ -431,7 +459,11 @@ Slipport lets developers expose local stdio MCP servers (such as Blender, Postgr
     const body = await c.req.json().catch(() => ({}));
     const slug = String(body.slug || "").trim().toLowerCase();
     const displayName = String(body.displayName || slug).trim().slice(0, 120);
+    const rawTargetUrl = String(body.targetUrl ?? body.url ?? "").trim();
     const command = String(body.command || "").trim();
+    const transport: "stdio" | "http" =
+      body.transport === "http" || (!body.transport && rawTargetUrl && !command) ? "http" : "stdio";
+
     const args = Array.isArray(body.args) ? body.args.map((a: unknown) => String(a)) : [];
     const env: Record<string, string> = {};
     if (body.env && typeof body.env === "object") {
@@ -439,11 +471,22 @@ Slipport lets developers expose local stdio MCP servers (such as Blender, Postgr
         if (k.trim()) env[k.trim()] = String(v ?? "");
       }
     }
+    const headers: Record<string, string> = {};
+    if (body.headers && typeof body.headers === "object") {
+      for (const [k, v] of Object.entries(body.headers)) {
+        if (k.trim()) headers[k.trim()] = String(v ?? "");
+      }
+    }
 
     if (!SLUG_RE.test(slug)) {
       return c.json({ error: "Slug must be lowercase letters, numbers, or dashes (e.g. blender)." }, 400);
     }
-    if (!command) {
+
+    if (transport === "http") {
+      if (!rawTargetUrl || !isValidHttpUrl(rawTargetUrl)) {
+        return c.json({ error: "A valid http:// or https:// Local MCP URL is required (e.g. http://localhost:8000/mcp)." }, 400);
+      }
+    } else if (!command) {
       return c.json({ error: "Command is required (e.g. uvx or npx)." }, 400);
     }
 
@@ -451,9 +494,12 @@ Slipport lets developers expose local stdio MCP servers (such as Blender, Postgr
       const created = await store.createMcpConfig(user.id, {
         slug,
         displayName: displayName || slug,
-        command,
-        args,
-        env,
+        transport,
+        command: transport === "stdio" ? command : "",
+        args: transport === "stdio" ? args : [],
+        env: transport === "stdio" ? env : {},
+        url: transport === "http" ? rawTargetUrl : "",
+        headers: transport === "http" ? headers : {},
         enabled: body.enabled !== false,
       });
       const synced = await syncUserConfigsToAgent(store, hub, config, user.id);
@@ -468,6 +514,10 @@ Slipport lets developers expose local stdio MCP servers (such as Blender, Postgr
     if (!user) return c.json({ error: "unauthorized" }, 401);
 
     const serverId = c.req.param("id");
+    const existingConfigs = await store.listMcpConfigs(user.id);
+    const existing = existingConfigs.find((cfg) => cfg.id === serverId);
+    if (!existing) return c.json({ error: "not_found" }, 404);
+
     const body = await c.req.json().catch(() => ({}));
     const patch: Record<string, any> = {};
     if (body.slug !== undefined) {
@@ -476,12 +526,19 @@ Slipport lets developers expose local stdio MCP servers (such as Blender, Postgr
       patch.slug = slug;
     }
     if (body.displayName !== undefined) patch.displayName = String(body.displayName).trim().slice(0, 120);
+
+    const nextTransport: "stdio" | "http" =
+      body.transport === "http" ? "http" : body.transport === "stdio" ? "stdio" : existing.transport;
+    if (body.transport !== undefined) patch.transport = nextTransport;
+
     if (body.command !== undefined) {
-      const cmd = String(body.command).trim();
-      if (!cmd) return c.json({ error: "Command is required (e.g. uvx or npx)." }, 400);
-      patch.command = cmd;
+      patch.command = String(body.command).trim();
     }
     if (Array.isArray(body.args)) patch.args = body.args.map((a: unknown) => String(a));
+
+    if (body.targetUrl !== undefined || body.url !== undefined) {
+      patch.url = String(body.targetUrl ?? body.url ?? "").trim();
+    }
 
     const hasKeepEnvKeys = Array.isArray(body.keepEnvKeys);
     const hasNewEnv = Boolean(body.env && typeof body.env === "object");
@@ -489,12 +546,8 @@ Slipport lets developers expose local stdio MCP servers (such as Blender, Postgr
       const mergedEnv: Record<string, string> = {};
       if (hasKeepEnvKeys) {
         const keepSet = new Set(body.keepEnvKeys.map((k: unknown) => String(k).trim()).filter(Boolean));
-        const existingConfigs = await store.listMcpConfigs(user.id);
-        const existing = existingConfigs.find((cfg) => cfg.id === serverId);
-        if (existing) {
-          for (const [k, v] of Object.entries(existing.env)) {
-            if (keepSet.has(k)) mergedEnv[k] = v;
-          }
+        for (const [k, v] of Object.entries(existing.env)) {
+          if (keepSet.has(k)) mergedEnv[k] = v;
         }
       }
       if (hasNewEnv) {
@@ -504,7 +557,36 @@ Slipport lets developers expose local stdio MCP servers (such as Blender, Postgr
       }
       patch.env = mergedEnv;
     }
+
+    const hasKeepHeaderKeys = Array.isArray(body.keepHeaderKeys);
+    const hasNewHeaders = Boolean(body.headers && typeof body.headers === "object");
+    if (hasKeepHeaderKeys || hasNewHeaders) {
+      const mergedHeaders: Record<string, string> = {};
+      if (hasKeepHeaderKeys) {
+        const keepSet = new Set(body.keepHeaderKeys.map((k: unknown) => String(k).trim()).filter(Boolean));
+        for (const [k, v] of Object.entries(existing.headers)) {
+          if (keepSet.has(k)) mergedHeaders[k] = v;
+        }
+      }
+      if (hasNewHeaders) {
+        for (const [k, v] of Object.entries(body.headers)) {
+          if (k.trim()) mergedHeaders[k.trim()] = String(v ?? "");
+        }
+      }
+      patch.headers = mergedHeaders;
+    }
+
     if (typeof body.enabled === "boolean") patch.enabled = body.enabled;
+
+    const resultingCommand = patch.command !== undefined ? patch.command : existing.command;
+    const resultingUrl = patch.url !== undefined ? patch.url : existing.url;
+    if (nextTransport === "http") {
+      if (!resultingUrl || !isValidHttpUrl(resultingUrl)) {
+        return c.json({ error: "A valid http:// or https:// Local MCP URL is required." }, 400);
+      }
+    } else if (!resultingCommand) {
+      return c.json({ error: "Command is required (e.g. uvx or npx)." }, 400);
+    }
 
     try {
       const updated = await store.updateMcpConfig(user.id, serverId, patch);
