@@ -168,6 +168,9 @@ export interface Store {
   updateMcpConfig(userId: string, id: string, data: Partial<{ slug: string; displayName: string; transport: "stdio" | "http"; command: string; args: string[]; env: Record<string, string>; url: string; headers: Record<string, string>; enabled: boolean }>): Promise<McpConfigRecord | null>;
   deleteMcpConfig(userId: string, id: string): Promise<boolean>;
 
+  getRouterDisabledSlugs(userId: string): Promise<string[]>;
+  setRouterDisabledSlugs(userId: string, disabledSlugs: string[]): Promise<string[]>;
+
   getAdminStats(): Promise<AdminStats>;
   listAllUsersAdmin(): Promise<AdminUserSummary[]>;
   deleteUser(userId: string): Promise<boolean>;
@@ -290,6 +293,12 @@ CREATE TABLE IF NOT EXISTS mcp_configs (
 ALTER TABLE mcp_configs ADD COLUMN IF NOT EXISTS transport TEXT NOT NULL DEFAULT 'stdio';
 ALTER TABLE mcp_configs ADD COLUMN IF NOT EXISTS url TEXT NOT NULL DEFAULT '';
 ALTER TABLE mcp_configs ADD COLUMN IF NOT EXISTS headers_json TEXT NOT NULL DEFAULT '{}';
+
+CREATE TABLE IF NOT EXISTS router_settings (
+  user_id TEXT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+  disabled_slugs_json TEXT NOT NULL DEFAULT '[]',
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
 `;
 
 export class PostgresStore implements Store {
@@ -692,6 +701,32 @@ export class PostgresStore implements Store {
     return (res.rowCount || 0) > 0;
   }
 
+  async getRouterDisabledSlugs(userId: string): Promise<string[]> {
+    const res = await this.pool.query(`SELECT disabled_slugs_json FROM router_settings WHERE user_id = $1`, [userId]);
+    if (!res.rows[0]) return [];
+    try {
+      const parsed = JSON.parse(res.rows[0].disabled_slugs_json || "[]");
+      return Array.isArray(parsed)
+        ? [...new Set(parsed.map((s) => String(s).trim().toLowerCase()).filter(Boolean))]
+        : [];
+    } catch {
+      return [];
+    }
+  }
+
+  async setRouterDisabledSlugs(userId: string, disabledSlugs: string[]): Promise<string[]> {
+    const normalized = [...new Set(disabledSlugs.map((s) => String(s).trim().toLowerCase()).filter(Boolean))];
+    await this.pool.query(
+      `INSERT INTO router_settings (user_id, disabled_slugs_json, updated_at)
+       VALUES ($1, $2, NOW())
+       ON CONFLICT (user_id) DO UPDATE SET
+         disabled_slugs_json = EXCLUDED.disabled_slugs_json,
+         updated_at = NOW()`,
+      [userId, JSON.stringify(normalized)]
+    );
+    return normalized;
+  }
+
   async getAdminStats(): Promise<AdminStats> {
     const [u, s, oa, tk] = await Promise.all([
       this.pool.query(`SELECT COUNT(*)::int AS c FROM users`),
@@ -748,6 +783,7 @@ export class MemoryStore implements Store {
   private oauthTokens = new Map<string, OAuthTokenRecord & { tokenHash: string }>();
   private tunnels = new Map<string, TunnelRecord>();
   private mcpConfigs = new Map<string, McpConfigRecord>();
+  private routerDisabledSlugs = new Map<string, string[]>();
 
   async init(): Promise<void> {}
   async close(): Promise<void> {}
@@ -1028,6 +1064,16 @@ export class MemoryStore implements Store {
     return this.mcpConfigs.delete(id);
   }
 
+  async getRouterDisabledSlugs(userId: string): Promise<string[]> {
+    return [...(this.routerDisabledSlugs.get(userId) || [])];
+  }
+
+  async setRouterDisabledSlugs(userId: string, disabledSlugs: string[]): Promise<string[]> {
+    const normalized = [...new Set(disabledSlugs.map((s) => String(s).trim().toLowerCase()).filter(Boolean))];
+    this.routerDisabledSlugs.set(userId, normalized);
+    return normalized;
+  }
+
   async getAdminStats(): Promise<AdminStats> {
     const now = Date.now();
     return {
@@ -1062,6 +1108,7 @@ export class MemoryStore implements Store {
     for (const [k, v] of this.oauthTokens.entries()) if (v.userId === userId) this.oauthTokens.delete(k);
     for (const [k, v] of this.tunnels.entries()) if (v.userId === userId) this.tunnels.delete(k);
     for (const [k, v] of this.mcpConfigs.entries()) if (v.userId === userId) this.mcpConfigs.delete(k);
+    this.routerDisabledSlugs.delete(userId);
     return true;
   }
 }

@@ -379,6 +379,8 @@ Slipport lets developers expose local stdio and HTTP/SSE MCP servers (such as Bl
     if (!user) return c.json({ error: "unauthorized" }, 401);
 
     const configs = await store.listMcpConfigs(user.id);
+    const disabledSlugs = await store.getRouterDisabledSlugs(user.id);
+    const disabledSet = new Set(disabledSlugs.map((s) => s.toLowerCase()));
     const sessions = hub.getUserSessions(user.id);
     const aggregated = hub.getAggregatedUserServers(user.id);
     const liveMap = new Map(aggregated.map((s) => [s.slug.toLowerCase(), s]));
@@ -398,6 +400,7 @@ Slipport lets developers expose local stdio and HTTP/SSE MCP servers (such as Bl
         targetUrl: cfg.url,
         headerKeys: Object.keys(cfg.headers),
         enabled: cfg.enabled,
+        routerEnabled: !disabledSet.has(cfg.slug.toLowerCase()),
         online: Boolean(live && live.status !== "error"),
         runtimeStatus: live?.status || null,
         lastError: live?.lastError || null,
@@ -420,6 +423,7 @@ Slipport lets developers expose local stdio and HTTP/SSE MCP servers (such as Bl
         targetUrl: s.transport === "http" ? "(local CLI HTTP)" : "",
         headerKeys: [],
         enabled: true,
+        routerEnabled: !disabledSet.has(s.slug.toLowerCase()),
         online: s.status !== "error",
         runtimeStatus: s.status || "running",
         lastError: s.lastError || null,
@@ -443,6 +447,7 @@ Slipport lets developers expose local stdio and HTTP/SSE MCP servers (such as Bl
         localOnly: sessions.length > 0 && sessions.every((s) => s.localOnly),
       },
       liveSlugs,
+      routerDisabledSlugs: [...disabledSet],
       servers: [...servers, ...localOnlyServers],
     });
   });
@@ -608,6 +613,34 @@ Slipport lets developers expose local stdio and HTTP/SSE MCP servers (such as Bl
 
     const synced = await syncUserConfigsToAgent(store, hub, config, user.id);
     return c.json({ deleted: true, synced });
+  });
+
+  app.put("/api/router/servers", async (c) => {
+    const user = await requireUser(c);
+    if (!user) return c.json({ error: "unauthorized" }, 401);
+
+    const body = await c.req.json().catch(() => ({}));
+    let nextDisabled: string[];
+
+    if (Array.isArray(body.disabledSlugs)) {
+      nextDisabled = body.disabledSlugs.map((s: unknown) => String(s || "").trim().toLowerCase()).filter(Boolean);
+    } else if (typeof body.slug === "string" && typeof body.enabled === "boolean") {
+      const slug = body.slug.trim().toLowerCase();
+      if (!slug) return c.json({ error: "Invalid server slug" }, 400);
+      const current = await store.getRouterDisabledSlugs(user.id);
+      const set = new Set(current.map((s) => s.toLowerCase()));
+      if (body.enabled) {
+        set.delete(slug);
+      } else {
+        set.add(slug);
+      }
+      nextDisabled = [...set];
+    } else {
+      return c.json({ error: "Provide { slug, enabled } or { disabledSlugs }" }, 400);
+    }
+
+    const saved = await store.setRouterDisabledSlugs(user.id, nextDisabled);
+    return c.json({ ok: true, disabledSlugs: saved });
   });
 
   app.get("/api/tunnels", async (c) => {
