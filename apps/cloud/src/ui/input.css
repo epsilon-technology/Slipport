@@ -106,5 +106,27 @@ summary::-webkit-details-marker {
   .auto-grow {
     transition: none;
   }
+  .router-flow-line {
+    animation: none !important;
+  }
 }
 
+.router-grid-bg {
+  background-color: #fbfaf8;
+  background-image: radial-gradient(#dbd8d0 1px, transparent 1px);
+  background-size: 18px 18px;
+}
+
+.router-flow-line {
+  stroke-dasharray: 6 6;
+  animation: slpFlowDash 1.4s linear infinite;
+}
+
+@keyframes slpFlowDash {
+  from {
+    stroke-dashoffset: 24;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}

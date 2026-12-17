@@ -1,5 +1,6 @@
 import { randomId } from "./crypto.js";
 import type { TunnelHub } from "./tunnel-hub.js";
+import type { Store } from "../db/store.js";
 
 interface DownstreamSession {
   mcpSessionId?: string;
@@ -14,17 +15,21 @@ export interface McpRouterContext {
 export class McpRouter {
   private downstreamSessions = new Map<string, DownstreamSession>();
 
-  constructor(private hub: TunnelHub) {}
+  constructor(private hub: TunnelHub, private store?: Store) {}
 
   private sessionKey(userId: string, slug: string): string {
     return `${userId}:${slug.toLowerCase()}`;
   }
 
-  private getAllowedServers(ctx: McpRouterContext) {
+  private async getAllowedServers(ctx: McpRouterContext) {
     const all = this.hub.getAggregatedUserServers(ctx.userId);
-    if (ctx.allowedSlug === "*") return all;
+    const disabledSet = this.store
+      ? new Set((await this.store.getRouterDisabledSlugs(ctx.userId)).map((s) => s.toLowerCase()))
+      : new Set<string>();
+    const routerFiltered = all.filter((s) => !disabledSet.has(s.slug.toLowerCase()));
+    if (ctx.allowedSlug === "*") return routerFiltered;
     const target = ctx.allowedSlug.toLowerCase();
-    return all.filter((s) => s.slug.toLowerCase() === target);
+    return routerFiltered.filter((s) => s.slug.toLowerCase() === target);
   }
 
   private extractHeader(headers: Record<string, string> | undefined, name: string): string | undefined {
@@ -215,7 +220,7 @@ export class McpRouter {
   }
 
   private async handleToolCall(ctx: McpRouterContext, name: string, args: Record<string, any>) {
-    const servers = this.getAllowedServers(ctx);
+    const servers = await this.getAllowedServers(ctx);
 
     if (name === "slipport_list_servers") {
       const list = servers.map((s) => ({

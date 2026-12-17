@@ -12,7 +12,7 @@ export function createMcpRoutes(
   rateLimiter: SlidingWindowRateLimiter
 ): Hono {
   const app = new Hono();
-  const router = new McpRouter(hub);
+  const router = new McpRouter(hub, store);
 
   const handleCors = (c: any) => {
     c.header("Access-Control-Allow-Origin", "*");

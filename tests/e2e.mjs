@@ -592,6 +592,83 @@ async function run() {
     }).then((r) => r.json());
     assert.match(execStdioRes.result.content[0].text, /cube/i);
 
+    console.log("11e. Verify MCP Router server connection settings (PUT /api/router/servers)...");
+    const beforeRouterToggle = await fetch(`${BASE_URL}/api/servers`, { headers: { Cookie: cookie } }).then((r) => r.json());
+    assert.equal(beforeRouterToggle.servers.find((s) => s.slug === "local-http")?.routerEnabled, true);
+
+    const disableRouterRes = await fetch(`${BASE_URL}/api/router/servers`, {
+      method: "PUT",
+      headers: { "Content-Type": "application/json", Cookie: cookie },
+      body: JSON.stringify({ slug: "local-http", enabled: false }),
+    });
+    assert.equal(disableRouterRes.status, 200);
+    const disableRouterBody = await disableRouterRes.json();
+    assert.ok(disableRouterBody.disabledSlugs.includes("local-http"));
+
+    const listAfterDisable = await fetch(`${BASE_URL}/mcp`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Authorization: `Bearer ${apiTokRes.token}` },
+      body: JSON.stringify({
+        jsonrpc: "2.0",
+        id: 207,
+        method: "tools/call",
+        params: { name: "slipport_list_servers", arguments: {} },
+      }),
+    }).then((r) => r.json());
+    const serversAfterDisable = JSON.parse(listAfterDisable.result.content[0].text).servers;
+    assert.ok(serversAfterDisable.some((s) => s.slug === "blender"));
+    assert.ok(!serversAfterDisable.some((s) => s.slug === "local-http"), "Disconnected server must be excluded from /mcp");
+
+    const execDisabledRes = await fetch(`${BASE_URL}/mcp`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Authorization: `Bearer ${apiTokRes.token}` },
+      body: JSON.stringify({
+        jsonrpc: "2.0",
+        id: 208,
+        method: "tools/call",
+        params: { name: "slipport_execute_tool", arguments: { server: "local-http", tool: "echo_http", arguments: { msg: "blocked" } } },
+      }),
+    }).then((r) => r.json());
+    assert.equal(execDisabledRes.result.isError, true);
+
+    // Direct /:slug/mcp endpoint must still work independently
+    const directRes = await fetch(`${BASE_URL}/local-http/mcp`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Accept: "application/json, text/event-stream",
+        Authorization: `Bearer ${apiTokRes.token}`,
+      },
+      body: JSON.stringify({
+        jsonrpc: "2.0",
+        id: 209,
+        method: "initialize",
+        params: { protocolVersion: "2025-03-26", capabilities: {}, clientInfo: { name: "e2e", version: "1.0" } },
+      }),
+    });
+    assert.equal(directRes.status, 200);
+
+    // Re-connect local-http to MCP Router
+    const enableRouterRes = await fetch(`${BASE_URL}/api/router/servers`, {
+      method: "PUT",
+      headers: { "Content-Type": "application/json", Cookie: cookie },
+      body: JSON.stringify({ slug: "local-http", enabled: true }),
+    });
+    assert.equal(enableRouterRes.status, 200);
+
+    const listAfterEnable = await fetch(`${BASE_URL}/mcp`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Authorization: `Bearer ${apiTokRes.token}` },
+      body: JSON.stringify({
+        jsonrpc: "2.0",
+        id: 210,
+        method: "tools/call",
+        params: { name: "slipport_list_servers", arguments: {} },
+      }),
+    }).then((r) => r.json());
+    const serversAfterEnable = JSON.parse(listAfterEnable.result.content[0].text).servers;
+    assert.ok(serversAfterEnable.some((s) => s.slug === "local-http"));
+
     // Disconnecting Agent 2 must NOT take down Agent 1!
     tunnelClient2.stop();
     tunnelClient2 = undefined;

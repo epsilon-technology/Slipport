@@ -110,3 +110,10 @@ export const mcpConfigs = pgTable("mcp_configs", {
   createdAt: timestamp("created_at").defaultNow().notNull(),
   updatedAt: timestamp("updated_at").defaultNow().notNull(),
 });
+
+export const routerSettings = pgTable("router_settings", {
+  userId: text("user_id").primaryKey(),
+  disabledSlugsJson: text("disabled_slugs_json").notNull().default("[]"),
+  updatedAt: timestamp("updated_at").defaultNow().notNull(),
+});
+
