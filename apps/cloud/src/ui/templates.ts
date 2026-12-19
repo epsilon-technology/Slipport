@@ -1007,93 +1007,104 @@ export function renderDashboardPage(opts: {
           </div>
         </section>
 
-        <!-- TAB 2: MCP ROUTER (9Router-style Network Topology & Server Routing) -->
+        <!-- TAB 2: MCP ROUTER (9Router-style Interactive Network Canvas & Server Routing) -->
         <section id="tab-router" class="tab-panel hidden space-y-6">
-          <div class="flex flex-col lg:flex-row lg:items-end justify-between gap-4">
+          <!-- Page Header -->
+          <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
             <div>
               <div class="flex flex-wrap items-center gap-2.5">
-                <h1 class="text-2xl font-semibold tracking-tight">MCP Router</h1>
-                <span class="text-[11px] px-2.5 py-0.5 rounded-full bg-[#dbeafe] text-[#1d4ed8] font-medium">Recommended for Gemini</span>
+                <h1 class="text-2xl font-semibold tracking-tight text-[#1c1b18]">MCP Router</h1>
+                <span class="text-[11px] px-2.5 py-0.5 rounded-full bg-[#eff4ff] border border-[#dbeafe] text-[#1d4ed8] font-medium">Recommended for Gemini</span>
               </div>
-              <p class="text-sm text-[#62605b] mt-1.5">Route selected local MCP servers through one unified endpoint and inspect the live network topology.</p>
-            </div>
-            <div class="flex flex-wrap items-center gap-2 bg-white border border-[#e6e4df] rounded-xl px-3 py-2 shrink-0 shadow-sm">
-              <code id="router-endpoint-url" class="text-xs font-mono text-[#1c1b18] select-all">${escapeHtml(opts.publicUrl.replace(/\/+$/, ""))}/mcp</code>
-              <button type="button" onclick="copyText('${escapeHtml(opts.publicUrl.replace(/\/+$/, ""))}/mcp', 'Copied MCP Router URL', this)" class="btn-accent text-xs font-medium px-3 py-1 rounded-lg shrink-0">Copy</button>
-              <button type="button" onclick="copyRouterJson(this)" class="btn-secondary text-xs font-medium px-2.5 py-1 rounded-lg shrink-0">JSON</button>
+              <p class="text-sm text-[#62605b] mt-1.5">Route selected local MCP servers through one unified Streamable HTTP endpoint.</p>
             </div>
           </div>
 
-          <!-- Network Topology Canvas -->
-          <div class="card overflow-hidden">
-            <div class="px-5 sm:px-6 py-3.5 bg-white border-b border-[#eceae5] flex flex-wrap items-center justify-between gap-3">
-              <div class="flex items-center gap-3">
-                <span class="text-xs font-semibold uppercase tracking-wider text-[#1c1b18]">Network Topology</span>
-                <span id="router-network-stats" class="text-xs font-mono text-[#62605b] bg-[#f4f2ee] border border-[#e6e4df] px-2.5 py-0.5 rounded-full">0 / 0 connected</span>
+          <!-- Unified Endpoint Strip -->
+          <div class="card px-5 py-4 flex flex-col md:flex-row md:items-center justify-between gap-3.5">
+            <div class="flex items-center gap-3.5 min-w-0">
+              <div class="w-8 h-8 rounded-lg bg-[#f4f2ee] border border-[#e6e4df] flex items-center justify-center text-[#1c1b18] shrink-0" aria-hidden="true">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>
               </div>
-              <div class="flex items-center gap-2">
-                <button type="button" onclick="bulkSetRouterServers(true)" class="btn-secondary text-xs font-medium px-3 py-1.5 rounded-lg">Connect All</button>
-                <button type="button" onclick="bulkSetRouterServers(false)" class="btn-secondary text-xs font-medium px-3 py-1.5 rounded-lg">Disconnect All</button>
+              <div class="min-w-0">
+                <div class="flex items-center gap-2.5">
+                  <span class="text-[10px] font-semibold uppercase tracking-wider text-[#78756e]">Unified Endpoint</span>
+                  <span class="hidden sm:inline text-[11px] font-mono text-[#8a8780]">list_servers · search_tools · execute_tool</span>
+                </div>
+                <code id="router-endpoint-url" class="block text-xs sm:text-[13px] font-mono font-medium text-[#1c1b18] select-all break-all mt-0.5">${escapeHtml(opts.publicUrl.replace(/\/+$/, ""))}/mcp</code>
               </div>
             </div>
+            <div class="flex items-center gap-2 shrink-0">
+              <button type="button" onclick="copyText('${escapeHtml(opts.publicUrl.replace(/\/+$/, ""))}/mcp', 'Copied MCP Router URL', this)" class="btn-accent text-xs font-medium px-3.5 py-2 rounded-xl inline-flex items-center gap-1.5 shrink-0">
+                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+                <span>Copy URL</span>
+              </button>
+              <button type="button" onclick="copyRouterJson(this)" class="btn-secondary text-xs font-medium px-3.5 py-2 rounded-xl inline-flex items-center gap-1.5 shrink-0">
+                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg>
+                <span>Copy JSON</span>
+              </button>
+            </div>
+          </div>
 
-            <div id="router-network-canvas" class="relative router-grid-bg p-5 sm:p-8 min-h-[280px]">
-              <svg id="router-network-svg" class="hidden md:block absolute inset-0 w-full h-full pointer-events-none" aria-hidden="true"></svg>
+          <!-- 9Router-Style Interactive Network Canvas -->
+          <div class="rounded-2xl overflow-hidden border border-[#272623] bg-[#141413] shadow-[0_20px_50px_-24px_rgba(20,20,19,0.45)]">
+            <div id="router-network-canvas" class="router-canvas h-[370px] sm:h-[420px] w-full" role="region" aria-label="Interactive MCP Router network graph">
+              <div class="router-canvas-vignette"></div>
 
-              <div class="relative z-10 grid grid-cols-1 md:grid-cols-[190px_1fr_270px] lg:grid-cols-[210px_1fr_310px] items-center gap-6 md:gap-8">
-                <!-- Left Node: AI Clients -->
-                <div id="router-node-clients" class="bg-white border border-[#e6e4df] rounded-2xl p-4 shadow-sm space-y-3">
-                  <div class="flex items-center justify-between gap-2">
-                    <span class="text-[11px] font-semibold uppercase tracking-wider text-[#62605b]">AI Clients</span>
-                    <span class="w-2.5 h-2.5 rounded-full bg-[#2563eb]" title="Inbound OAuth 2.1 / Bearer"></span>
-                  </div>
-                  <div class="text-sm font-semibold text-[#1c1b18]">Remote Agents</div>
-                  <div class="flex flex-wrap gap-1.5">
-                    <span class="text-[11px] bg-[#f4f2ee] text-[#474540] px-2 py-0.5 rounded-md">Claude</span>
-                    <span class="text-[11px] bg-[#eff4ff] text-[#1d4ed8] px-2 py-0.5 rounded-md">Gemini</span>
-                    <span class="text-[11px] bg-[#f4f2ee] text-[#474540] px-2 py-0.5 rounded-md">Cursor</span>
-                    <span class="text-[11px] bg-[#f4f2ee] text-[#474540] px-2 py-0.5 rounded-md">ChatGPT</span>
-                  </div>
-                  <div class="text-[11px] font-mono text-[#78756e] pt-1 border-t border-[#f0eee9]">OAuth 2.1 · Bearer</div>
+              <div id="router-world" class="router-world">
+                <svg id="router-network-svg" width="1" height="1" style="overflow: visible" class="absolute left-0 top-0 pointer-events-none" aria-hidden="true"></svg>
+                <div id="router-world-nodes" class="absolute left-0 top-0"></div>
+              </div>
+
+              <!-- Top-left minimal status pill -->
+              <div class="absolute top-3.5 left-3.5 z-20 pointer-events-none">
+                <div class="inline-flex items-center gap-2 bg-[#1c1c1a]/90 backdrop-blur-sm border border-[#2e2d2a] rounded-full px-3 py-1.5 shadow-sm">
+                  <span id="router-hub-dot" class="w-2 h-2 rounded-full bg-[#62605b]"></span>
+                  <span id="router-network-stats" class="text-[11px] font-mono text-[#d6d3cd]">0 / 0 connected</span>
                 </div>
+              </div>
 
-                <!-- Center Node: Slipport MCP Router Hub -->
-                <div id="router-node-hub" class="bg-white border-2 border-[#2563eb] rounded-2xl p-5 shadow-md space-y-3 mx-auto w-full max-w-[290px]">
-                  <div class="flex items-center justify-between gap-2">
-                    <div class="flex items-center gap-2">
-                      <span id="router-hub-dot" class="w-2.5 h-2.5 rounded-full bg-[#16a34a] status-pulse"></span>
-                      <span class="text-xs font-semibold uppercase tracking-wider text-[#2563eb]">Unified Router</span>
-                    </div>
-                    <code class="text-[11px] font-mono bg-[#eff4ff] text-[#1d4ed8] px-2 py-0.5 rounded-md">/mcp</code>
-                  </div>
-                  <div>
-                    <div class="text-base font-semibold text-[#1c1b18]">Slipport Gateway</div>
-                    <div id="router-hub-summary" class="text-xs text-[#62605b] mt-0.5">0 servers linked</div>
-                  </div>
-                  <div class="space-y-1 pt-2 border-t border-[#f0eee9]">
-                    <div class="text-[10px] font-semibold uppercase tracking-wider text-[#8a8780]">Exposed Meta-Tools</div>
-                    <div class="flex flex-wrap gap-1">
-                      <code class="text-[10px] font-mono bg-[#f8f7f4] border border-[#e6e4df] px-1.5 py-0.5 rounded">list_servers</code>
-                      <code class="text-[10px] font-mono bg-[#f8f7f4] border border-[#e6e4df] px-1.5 py-0.5 rounded">search_tools</code>
-                      <code class="text-[10px] font-mono bg-[#f8f7f4] border border-[#e6e4df] px-1.5 py-0.5 rounded">execute_tool</code>
-                    </div>
-                  </div>
-                </div>
+              <!-- Top-right reset layout button -->
+              <div class="absolute top-3.5 right-3.5 z-20">
+                <button type="button" id="router-reset-layout" onclick="resetRouterLayout()" class="hidden text-[11px] font-medium text-[#d6d3cd] hover:text-white bg-[#1c1c1a]/90 hover:bg-[#262623] backdrop-blur-sm border border-[#2e2d2a] rounded-lg px-2.5 py-1.5 shadow-sm transition">Reset layout</button>
+              </div>
 
-                <!-- Right Column: Downstream MCP Server Nodes -->
-                <div id="router-network-nodes" class="space-y-3">
-                  <div class="bg-white border border-[#e6e4df] rounded-xl p-4 text-center text-xs text-[#78756e]">Loading network nodes...</div>
-                </div>
+              <!-- Bottom-left 9Router zoom controls -->
+              <div class="absolute bottom-3.5 left-3.5 z-20 bg-[#1c1c1a]/95 backdrop-blur-sm border border-[#2e2d2a] rounded-xl shadow-lg overflow-hidden flex flex-col divide-y divide-[#2a2926]">
+                <button type="button" onclick="zoomRouterCanvas(1.18)" class="router-ctrl-btn" aria-label="Zoom in" title="Zoom in">
+                  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+                </button>
+                <button type="button" onclick="zoomRouterCanvas(1 / 1.18)" class="router-ctrl-btn" aria-label="Zoom out" title="Zoom out">
+                  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="5" y1="12" x2="19" y2="12"/></svg>
+                </button>
+                <button type="button" onclick="fitRouterView()" class="router-ctrl-btn" aria-label="Fit view" title="Fit view">
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 3H5a2 2 0 0 0-2 2v3"/><path d="M21 8V5a2 2 0 0 0-2-2h-3"/><path d="M3 16v3a2 2 0 0 0 2 2h3"/><path d="M16 21h3a2 2 0 0 0 2-2v-3"/></svg>
+                </button>
+              </div>
+
+              <!-- Bottom-right subtle status key -->
+              <div class="hidden sm:flex absolute bottom-3.5 right-3.5 z-20 pointer-events-none items-center gap-3 text-[11px] text-[#8a8780] bg-[#1a1a18]/85 backdrop-blur-sm border border-[#2a2926] rounded-full px-3 py-1">
+                <span class="inline-flex items-center gap-1.5"><span class="w-1.5 h-1.5 rounded-full bg-[#22c55e]"></span>Online</span>
+                <span class="inline-flex items-center gap-1.5"><span class="w-1.5 h-1.5 rounded-full bg-[#78756e]"></span>Offline</span>
+                <span class="text-[#57544f]">·</span>
+                <span>Drag nodes or pan</span>
               </div>
             </div>
           </div>
 
           <!-- Server Routing Configuration List -->
           <div class="card overflow-hidden">
-            <div class="px-6 py-4 bg-white border-b border-[#eceae5] flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+            <div class="px-5 sm:px-6 py-4 bg-white border-b border-[#eceae5] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               <div>
-                <h2 class="text-sm font-semibold text-[#1c1b18]">Connected MCP Servers</h2>
+                <div class="flex items-center gap-2.5">
+                  <h2 class="text-sm font-semibold text-[#1c1b18]">Connected MCP Servers</h2>
+                  <span id="router-list-count" class="text-[11px] font-mono text-[#62605b] bg-[#f4f2ee] border border-[#e6e4df] px-2 py-0.5 rounded-full">0 / 0</span>
+                </div>
                 <p class="text-xs text-[#62605b] mt-0.5">Toggle which servers are reachable through <code class="bg-[#f4f2ee] px-1 py-0.5 rounded">/mcp</code>. Direct server URLs (<code class="bg-[#f4f2ee] px-1 py-0.5 rounded">/:slug/mcp</code>) remain independent.</p>
+              </div>
+              <div class="flex items-center gap-2 shrink-0">
+                <button type="button" id="router-connect-all-btn" onclick="bulkSetRouterServers(true)" class="btn-secondary text-xs font-medium px-3 py-1.5 rounded-lg disabled:opacity-50 disabled:cursor-not-allowed">Connect All</button>
+                <button type="button" id="router-disconnect-all-btn" onclick="bulkSetRouterServers(false)" class="btn-secondary text-xs font-medium px-3 py-1.5 rounded-lg disabled:opacity-50 disabled:cursor-not-allowed">Disconnect All</button>
               </div>
             </div>
             <div id="router-servers-list" class="divide-y divide-[#eceae5]">
@@ -1522,8 +1533,8 @@ export function renderDashboardPage(opts: {
             ? 'border-[#1c1b18] font-medium text-[#1c1b18]'
             : 'border-transparent text-[#62605b] hover:text-[#1c1b18]');
         });
-        if (target === 'router' && typeof drawRouterNetworkLines === 'function') {
-          requestAnimationFrame(() => drawRouterNetworkLines());
+        if (target === 'router' && typeof onRouterTabShown === 'function') {
+          requestAnimationFrame(() => onRouterTabShown());
         }
         if (!skipHash && window.location.hash !== '#' + target) {
           history.replaceState(null, '', '#' + target);
@@ -2390,6 +2401,52 @@ export function renderDashboardPage(opts: {
         }
       }
 
+      const routerGraphState = {
+        panX: 0,
+        panY: 0,
+        zoom: 1,
+        initialized: false,
+        needsFit: true,
+        userMovedCamera: false,
+        customPositions: {},
+        positions: {},
+        hoveredSlug: null,
+        selectedSlug: null,
+        lastConnectedKey: '',
+        dirtyRender: false
+      };
+
+      const routerDrag = {
+        mode: null,
+        slug: null,
+        pointerId: null,
+        startX: 0,
+        startY: 0,
+        origPanX: 0,
+        origPanY: 0,
+        origNodeX: 0,
+        origNodeY: 0,
+        moved: false
+      };
+
+      const ROUTER_GW_KEY = '__gateway__';
+      const ROUTER_EMPTY_KEY = '__empty__';
+
+      function getRouterTransportIcon(transport, size) {
+        const px = size || 14;
+        if (transport === 'http') {
+          return '<svg width="' + px + '" height="' + px + '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18"/><path d="M12 3a15 15 0 0 1 0 18"/><path d="M12 3a15 15 0 0 0 0 18"/></svg>';
+        }
+        return '<svg width="' + px + '" height="' + px + '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="4 17 10 11 4 5"/><line x1="12" y1="19" x2="20" y2="19"/></svg>';
+      }
+
+      function getRouterBrandIcon() {
+        return '<svg width="16" height="16" viewBox="0 0 64 64" fill="none" aria-hidden="true">'
+          + '<path d="M 44 18 L 24 18 A 8 8 0 0 0 16 26 A 8 8 0 0 0 24 34 L 36 34" stroke="#ffffff" stroke-width="6.5" stroke-linecap="round" stroke-linejoin="round"/>'
+          + '<path d="M 20 46 L 40 46 A 8 8 0 0 0 48 38 A 8 8 0 0 0 40 30 L 28 30" stroke="#dbeafe" stroke-width="6.5" stroke-linecap="round" stroke-linejoin="round"/>'
+          + '</svg>';
+      }
+
       function copyRouterJson(btnEl) {
         const cleanBase = PUBLIC_URL.replace(/\\/+$/, '');
         const snippet = JSON.stringify({
@@ -2405,7 +2462,262 @@ export function renderDashboardPage(opts: {
         copyText(snippet, 'Copied MCP Router JSON config', btnEl);
       }
 
+      function applyRouterCamera() {
+        const canvas = document.getElementById('router-network-canvas');
+        const world = document.getElementById('router-world');
+        if (!canvas || !world) return;
+        world.style.transform = 'translate3d(' + routerGraphState.panX + 'px, ' + routerGraphState.panY + 'px, 0) scale(' + routerGraphState.zoom + ')';
+        const gridPx = Math.max(14, Math.min(80, 32 * routerGraphState.zoom));
+        canvas.style.setProperty('--grid-size', gridPx + 'px');
+        canvas.style.setProperty('--grid-x', routerGraphState.panX + 'px');
+        canvas.style.setProperty('--grid-y', routerGraphState.panY + 'px');
+      }
+
+      function updateRouterResetButton() {
+        const resetBtn = document.getElementById('router-reset-layout');
+        if (!resetBtn) return;
+        const hasCustom = Object.keys(routerGraphState.customPositions).length > 0;
+        resetBtn.classList.toggle('hidden', !hasCustom);
+      }
+
+      function applyRouterNodeTransform(el, pos) {
+        el.style.transform = 'translate3d(' + pos.x + 'px, ' + pos.y + 'px, 0) translate(-50%, -50%)';
+      }
+
+      function layoutRouterNodes() {
+        const nodesWrap = document.getElementById('router-world-nodes');
+        if (!nodesWrap) return;
+
+        const gwEl = nodesWrap.querySelector('[data-router-canvas-node="' + ROUTER_GW_KEY + '"]');
+        const emptyEl = nodesWrap.querySelector('[data-router-canvas-node="' + ROUTER_EMPTY_KEY + '"]');
+        const serverEls = Array.from(nodesWrap.querySelectorAll('[data-router-node-slug]'));
+
+        const nextPos = {};
+        if (gwEl) {
+          nextPos[ROUTER_GW_KEY] = routerGraphState.customPositions[ROUTER_GW_KEY]
+            ? { ...routerGraphState.customPositions[ROUTER_GW_KEY] }
+            : { x: 0, y: 0 };
+          applyRouterNodeTransform(gwEl, nextPos[ROUTER_GW_KEY]);
+        }
+
+        if (emptyEl) {
+          nextPos[ROUTER_EMPTY_KEY] = { x: 0, y: 150 };
+          applyRouterNodeTransform(emptyEl, nextPos[ROUTER_EMPTY_KEY]);
+        }
+
+        const count = serverEls.length;
+        if (count > 0) {
+          const gap = 34;
+          const placeRow = (rowEls, rowY) => {
+            const widths = rowEls.map(el => el.offsetWidth || 160);
+            const totalW = widths.reduce((sum, w) => sum + w, 0) + Math.max(0, rowEls.length - 1) * gap;
+            let cursorX = -totalW / 2;
+            rowEls.forEach((el, idx) => {
+              const slug = el.getAttribute('data-router-node-slug');
+              const w = widths[idx];
+              const autoPos = { x: Math.round(cursorX + w / 2), y: rowY };
+              cursorX += w + gap;
+              const custom = routerGraphState.customPositions[slug];
+              nextPos[slug] = custom ? { ...custom } : autoPos;
+              applyRouterNodeTransform(el, nextPos[slug]);
+            });
+          };
+
+          if (count <= 5) {
+            placeRow(serverEls, 172);
+          } else {
+            const firstRowCount = Math.ceil(count / 2);
+            placeRow(serverEls.slice(0, firstRowCount), 162);
+            placeRow(serverEls.slice(firstRowCount), 252);
+          }
+        }
+
+        routerGraphState.positions = nextPos;
+        updateRouterResetButton();
+      }
+
+      function computeRouterEdgePath(x1, y1, x2, y2) {
+        const dy = y2 - y1;
+        const ctrl = dy >= 0
+          ? Math.max(46, Math.min(140, dy * 0.56))
+          : Math.max(58, Math.abs(dy) * 0.45 + Math.abs(x2 - x1) * 0.14);
+        return 'M ' + x1 + ' ' + y1 + ' C ' + x1 + ' ' + (y1 + ctrl) + ', ' + x2 + ' ' + (y2 - ctrl) + ', ' + x2 + ' ' + y2;
+      }
+
+      function drawRouterEdges() {
+        const svg = document.getElementById('router-network-svg');
+        const nodesWrap = document.getElementById('router-world-nodes');
+        if (!svg || !nodesWrap) return;
+
+        const gwEl = nodesWrap.querySelector('[data-router-canvas-node="' + ROUTER_GW_KEY + '"]');
+        const gwPos = routerGraphState.positions[ROUTER_GW_KEY];
+        if (!gwEl || !gwPos) {
+          svg.innerHTML = '';
+          return;
+        }
+
+        const x1 = gwPos.x;
+        const y1 = gwPos.y + (gwEl.offsetHeight || 46) / 2;
+        const activeSlug = routerGraphState.hoveredSlug || routerGraphState.selectedSlug;
+        const paths = [];
+
+        const emptyEl = nodesWrap.querySelector('[data-router-canvas-node="' + ROUTER_EMPTY_KEY + '"]');
+        if (emptyEl && routerGraphState.positions[ROUTER_EMPTY_KEY]) {
+          const ep = routerGraphState.positions[ROUTER_EMPTY_KEY];
+          const dEmpty = computeRouterEdgePath(x1, y1, ep.x, ep.y - (emptyEl.offsetHeight || 60) / 2);
+          paths.push('<path d="' + dEmpty + '" fill="none" stroke="#3b3935" stroke-width="1.5" stroke-dasharray="4 5" opacity="0.7" />');
+        }
+
+        const serverEls = nodesWrap.querySelectorAll('[data-router-node-slug]');
+        serverEls.forEach((node) => {
+          const slug = node.getAttribute('data-router-node-slug');
+          const nPos = routerGraphState.positions[slug];
+          if (!nPos) return;
+
+          const x2 = nPos.x;
+          const y2 = nPos.y - (node.offsetHeight || 44) / 2;
+          const d = computeRouterEdgePath(x1, y1, x2, y2);
+          const isOnline = node.getAttribute('data-router-online') === 'true';
+          const isErr = node.getAttribute('data-router-error') === 'true';
+          const isHl = Boolean(activeSlug && activeSlug.toLowerCase() === slug.toLowerCase());
+
+          if (isOnline) {
+            paths.push('<path d="' + d + '" fill="none" stroke="#22c55e" stroke-width="' + (isHl ? '7' : '6') + '" stroke-linecap="round" opacity="' + (isHl ? '0.28' : '0.14') + '" />');
+            paths.push('<path d="' + d + '" fill="none" stroke="#22c55e" stroke-width="' + (isHl ? '2.1' : '1.8') + '" stroke-linecap="round" opacity="' + (isHl ? '0.96' : '0.78') + '" />');
+            paths.push('<path d="' + d + '" fill="none" stroke="#86efac" stroke-width="1.8" stroke-linecap="round" class="router-edge-flow" />');
+          } else if (isErr) {
+            paths.push('<path d="' + d + '" fill="none" stroke="#ef4444" stroke-width="' + (isHl ? '2.1' : '1.75') + '" stroke-dasharray="5 5" opacity="' + (isHl ? '1' : '0.8') + '" />');
+          } else {
+            paths.push('<path d="' + d + '" fill="none" stroke="' + (isHl ? '#a8a49c' : '#57544f') + '" stroke-width="' + (isHl ? '1.9' : '1.5') + '" stroke-linecap="round" opacity="' + (isHl ? '0.9' : '0.58') + '" />');
+          }
+        });
+
+        svg.innerHTML = paths.join('');
+      }
+
+      function updateRouterHighlights() {
+        const activeSlug = (routerGraphState.hoveredSlug || routerGraphState.selectedSlug || '').toLowerCase();
+        document.querySelectorAll('[data-router-node-slug]').forEach((el) => {
+          const slug = (el.getAttribute('data-router-node-slug') || '').toLowerCase();
+          el.classList.toggle('is-highlighted', Boolean(activeSlug && slug === activeSlug));
+        });
+        document.querySelectorAll('[data-router-row-slug]').forEach((el) => {
+          const slug = (el.getAttribute('data-router-row-slug') || '').toLowerCase();
+          el.classList.toggle('router-row-highlight', Boolean(activeSlug && slug === activeSlug));
+        });
+        drawRouterEdges();
+      }
+
+      function setRouterHoveredSlug(slug) {
+        routerGraphState.hoveredSlug = slug || null;
+        updateRouterHighlights();
+      }
+
+      function fitRouterView() {
+        const canvas = document.getElementById('router-network-canvas');
+        const nodesWrap = document.getElementById('router-world-nodes');
+        if (!canvas || !nodesWrap) return;
+
+        const cRect = canvas.getBoundingClientRect();
+        if (cRect.width === 0 || cRect.height === 0) return;
+
+        const nodeEls = Array.from(nodesWrap.querySelectorAll('[data-router-canvas-node]'));
+        if (!nodeEls.length) {
+          routerGraphState.zoom = 1;
+          routerGraphState.panX = cRect.width / 2;
+          routerGraphState.panY = cRect.height / 2;
+          applyRouterCamera();
+          return;
+        }
+
+        let minX = Infinity;
+        let maxX = -Infinity;
+        let minY = Infinity;
+        let maxY = -Infinity;
+
+        nodeEls.forEach((el) => {
+          const key = el.getAttribute('data-router-canvas-node');
+          const pos = routerGraphState.positions[key];
+          if (!pos) return;
+          const hw = (el.offsetWidth || 160) / 2;
+          const hh = (el.offsetHeight || 44) / 2;
+          if (pos.x - hw < minX) minX = pos.x - hw;
+          if (pos.x + hw > maxX) maxX = pos.x + hw;
+          if (pos.y - hh < minY) minY = pos.y - hh;
+          if (pos.y + hh > maxY) maxY = pos.y + hh;
+        });
+
+        if (!Number.isFinite(minX)) return;
+
+        const padX = 56;
+        const padY = 64;
+        const boxW = Math.max(120, maxX - minX);
+        const boxH = Math.max(80, maxY - minY);
+        const availW = Math.max(160, cRect.width - padX * 2);
+        const availH = Math.max(140, cRect.height - padY * 2);
+        const rawZoom = Math.min(availW / boxW, availH / boxH);
+        const zoom = Math.max(0.55, Math.min(1.15, rawZoom));
+        const cx = (minX + maxX) / 2;
+        const cy = (minY + maxY) / 2;
+
+        routerGraphState.zoom = zoom;
+        routerGraphState.panX = cRect.width / 2 - cx * zoom;
+        routerGraphState.panY = cRect.height / 2 - cy * zoom;
+        routerGraphState.userMovedCamera = false;
+        routerGraphState.needsFit = false;
+        applyRouterCamera();
+      }
+
+      function zoomRouterCanvas(factor, clientX, clientY) {
+        const canvas = document.getElementById('router-network-canvas');
+        if (!canvas) return;
+        const cRect = canvas.getBoundingClientRect();
+        if (cRect.width === 0 || cRect.height === 0) return;
+
+        const prevZoom = routerGraphState.zoom;
+        const nextZoom = Math.max(0.4, Math.min(2.0, prevZoom * factor));
+        if (Math.abs(nextZoom - prevZoom) < 0.001) return;
+
+        const anchorX = typeof clientX === 'number' ? clientX - cRect.left : cRect.width / 2;
+        const anchorY = typeof clientY === 'number' ? clientY - cRect.top : cRect.height / 2;
+        const worldX = (anchorX - routerGraphState.panX) / prevZoom;
+        const worldY = (anchorY - routerGraphState.panY) / prevZoom;
+
+        routerGraphState.zoom = nextZoom;
+        routerGraphState.panX = anchorX - worldX * nextZoom;
+        routerGraphState.panY = anchorY - worldY * nextZoom;
+        routerGraphState.userMovedCamera = true;
+        applyRouterCamera();
+      }
+
+      function resetRouterLayout() {
+        routerGraphState.customPositions = {};
+        routerGraphState.userMovedCamera = false;
+        routerGraphState.selectedSlug = null;
+        layoutRouterNodes();
+        updateRouterHighlights();
+        fitRouterView();
+      }
+
+      function onRouterTabShown() {
+        bindRouterCanvasEvents();
+        const routerTab = document.getElementById('tab-router');
+        if (!routerTab || routerTab.classList.contains('hidden')) return;
+        layoutRouterNodes();
+        drawRouterEdges();
+        if (routerGraphState.needsFit || !routerGraphState.userMovedCamera) {
+          fitRouterView();
+        } else {
+          applyRouterCamera();
+        }
+      }
+
       function renderRouterView() {
+        if (routerDrag.mode !== null) {
+          routerGraphState.dirtyRender = true;
+          return;
+        }
+
         const list = cachedServers || [];
         const connectedList = list.filter(s => s.routerEnabled !== false);
         const connectedOnline = connectedList.filter(s => s.enabled && s.online);
@@ -2413,177 +2725,301 @@ export function renderDashboardPage(opts: {
         const tabCount = document.getElementById('router-tab-count');
         if (tabCount) tabCount.textContent = connectedList.length + '/' + list.length;
 
+        const listCount = document.getElementById('router-list-count');
+        if (listCount) listCount.textContent = connectedList.length + ' / ' + list.length;
+
         const statsEl = document.getElementById('router-network-stats');
         if (statsEl) {
           statsEl.textContent = connectedList.length + ' / ' + list.length + ' connected · ' + connectedOnline.length + ' online';
         }
 
-        const hubSummary = document.getElementById('router-hub-summary');
-        if (hubSummary) {
-          hubSummary.textContent = connectedList.length === 0
-            ? 'No servers connected to router'
-            : connectedList.length + ' server' + (connectedList.length === 1 ? '' : 's') + ' routed (' + connectedOnline.length + ' online)';
-        }
-
         const hubDot = document.getElementById('router-hub-dot');
         if (hubDot) {
           hubDot.className = connectedOnline.length > 0
-            ? 'w-2.5 h-2.5 rounded-full bg-[#16a34a] status-pulse'
-            : 'w-2.5 h-2.5 rounded-full bg-[#d6d3cd]';
+            ? 'w-2 h-2 rounded-full bg-[#22c55e] status-pulse'
+            : connectedList.length > 0
+              ? 'w-2 h-2 rounded-full bg-[#78756e]'
+              : 'w-2 h-2 rounded-full bg-[#57544f]';
         }
 
-        const nodesEl = document.getElementById('router-network-nodes');
+        const connectAllBtn = document.getElementById('router-connect-all-btn');
+        const disconnectAllBtn = document.getElementById('router-disconnect-all-btn');
+        if (connectAllBtn) connectAllBtn.disabled = !list.length || connectedList.length === list.length;
+        if (disconnectAllBtn) disconnectAllBtn.disabled = !list.length || connectedList.length === 0;
+
+        if (routerGraphState.selectedSlug && !connectedList.some(s => s.slug.toLowerCase() === routerGraphState.selectedSlug.toLowerCase())) {
+          routerGraphState.selectedSlug = null;
+        }
+
+        const nodesWrap = document.getElementById('router-world-nodes');
         const rulesEl = document.getElementById('router-servers-list');
 
-        if (!list.length) {
-          if (nodesEl) {
-            nodesEl.innerHTML = '<div class="bg-white border border-dashed border-[#d6d3cd] rounded-2xl p-5 text-center space-y-2">'
-              + '<div class="text-xs font-medium text-[#1c1b18]">No MCP servers yet</div>'
-              + '<button type="button" onclick="switchTab(\\'servers\\'); openServerModal();" class="btn-secondary text-xs font-medium px-3 py-1.5 rounded-lg">+ Add Server</button>'
-              + '</div>';
-          }
-          if (rulesEl) {
-            rulesEl.innerHTML = '<div class="p-10 text-center text-sm text-[#78756e]">Add an MCP server in the Servers tab first to connect it to the MCP Router.</div>';
-          }
-          requestAnimationFrame(() => drawRouterNetworkLines());
-          return;
-        }
+        const gwClass = 'router-node router-node-gateway px-4 py-2.5 flex items-center gap-2.5' + (connectedOnline.length > 0 ? ' is-active' : '');
+        const gwPortBg = connectedOnline.length > 0 ? 'bg-[#3b82f6]' : 'bg-[#62605b]';
+        const gatewayHtml = '<div id="router-node-hub" data-router-canvas-node="' + ROUTER_GW_KEY + '" class="' + gwClass + '" title="Slipport Gateway (/mcp)">'
+          + '<span class="w-[26px] h-[26px] rounded-lg bg-[#2563eb] flex items-center justify-center shrink-0">' + getRouterBrandIcon() + '</span>'
+          + '<span class="text-[13.5px] font-semibold text-[#f5f4f0] tracking-[-0.01em] whitespace-nowrap">Slipport Gateway</span>'
+          + '<span class="router-port -bottom-[4px] ' + gwPortBg + '"></span>'
+          + '</div>';
 
-        if (nodesEl) {
-          nodesEl.innerHTML = list.map(s => {
-            const isLinked = s.routerEnabled !== false;
-            const isHealthy = isLinked && s.enabled && s.online;
-            const isErr = s.runtimeStatus === 'error';
-            const dotClass = !isLinked
-              ? 'bg-[#d6d3cd]'
-              : isHealthy
-                ? 'bg-[#16a34a] status-pulse'
-                : isErr
-                  ? 'bg-[#dc2626]'
-                  : 'bg-[#eab308]';
-            const borderClass = isLinked
-              ? (isHealthy ? 'border-[#bbf7d0] bg-white shadow-sm' : 'border-[#e6e4df] bg-white shadow-sm')
-              : 'border-dashed border-[#d6d3cd] bg-[#f8f7f4]/80 opacity-75';
-            const statusText = !isLinked
-              ? 'Disconnected'
-              : !s.enabled
-                ? 'Paused'
-                : isErr
-                  ? 'Error'
-                  : s.online
-                    ? 'Online'
-                    : 'Offline';
-            const switchBg = isLinked ? 'bg-[#2563eb]' : 'bg-[#d6d3cd]';
-            const switchKnob = isLinked ? 'translate-x-4' : 'translate-x-0';
-
-            return '<div data-router-node-slug="' + esc(s.slug) + '" data-router-linked="' + String(isLinked) + '" data-router-online="' + String(Boolean(s.enabled && s.online)) + '" data-router-error="' + String(isErr) + '" class="border rounded-2xl p-3.5 transition flex items-center justify-between gap-3 ' + borderClass + '">'
-              + '<div class="flex items-center gap-2.5 min-w-0">'
-              + '<span data-port-dot class="w-2.5 h-2.5 rounded-full shrink-0 ' + dotClass + '"></span>'
-              + '<div class="min-w-0">'
-              + '<div class="flex items-center gap-1.5">'
-              + '<span class="text-xs font-semibold text-[#1c1b18] truncate">' + esc(s.displayName) + '</span>'
-              + '<span class="text-[10px] font-mono px-1.5 py-0.5 rounded bg-[#f4f2ee] text-[#62605b] shrink-0">' + esc(s.transport === 'http' ? 'HTTP' : 'stdio') + '</span>'
-              + '</div>'
-              + '<div class="text-[11px] font-mono text-[#78756e] truncate">' + esc(s.slug) + ' · ' + statusText + '</div>'
-              + '</div></div>'
-              + '<button type="button" role="switch" aria-checked="' + String(isLinked) + '" aria-label="Toggle ' + esc(s.displayName) + ' in MCP Router" data-router-toggle="' + esc(s.slug) + '" data-router-next="' + String(!isLinked) + '" class="relative inline-flex h-5 w-9 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors ' + switchBg + '">'
-              + '<span class="pointer-events-none inline-block h-4 w-4 transform rounded-full bg-white shadow transition ' + switchKnob + '"></span>'
-              + '</button>'
+        if (nodesWrap) {
+          if (!list.length) {
+            nodesWrap.innerHTML = gatewayHtml
+              + '<div data-router-canvas-node="' + ROUTER_EMPTY_KEY + '" class="absolute left-0 top-0 rounded-xl border border-dashed border-[#3b3935] bg-[#1a1a18]/90 px-4 py-3 text-center space-y-2 whitespace-nowrap">'
+              + '<div class="text-xs text-[#a8a49c]">No MCP servers yet</div>'
+              + '<button type="button" data-router-canvas-action="add-server" class="text-[11px] font-medium text-[#141413] bg-[#f5f4f0] hover:bg-white px-2.5 py-1 rounded-lg transition">+ Add Server</button>'
               + '</div>';
-          }).join('');
+          } else if (!connectedList.length) {
+            nodesWrap.innerHTML = gatewayHtml
+              + '<div data-router-canvas-node="' + ROUTER_EMPTY_KEY + '" class="absolute left-0 top-0 rounded-xl border border-dashed border-[#3b3935] bg-[#1a1a18]/90 px-4 py-3 text-center space-y-2 whitespace-nowrap">'
+              + '<div class="text-xs text-[#a8a49c]">No servers connected to /mcp</div>'
+              + '<button type="button" data-router-canvas-action="connect-all" class="text-[11px] font-medium text-[#f5f4f0] bg-[#2a2926] hover:bg-[#3a3833] border border-[#3e3d38] px-2.5 py-1 rounded-lg transition">Connect All</button>'
+              + '</div>';
+          } else {
+            const serverNodesHtml = connectedList.map(s => {
+              const isOnline = Boolean(s.enabled && s.online);
+              const isErr = s.runtimeStatus === 'error';
+              const isPaused = !s.enabled;
+              const statusText = isPaused ? 'Paused' : isErr ? 'Error' : isOnline ? 'Online' : 'Offline';
+              const portDotBg = isOnline ? 'bg-[#22c55e]' : isErr ? 'bg-[#ef4444]' : 'bg-[#62605b]';
+              const badgeDotBg = isOnline ? 'bg-[#22c55e]' : isErr ? 'bg-[#ef4444]' : isPaused ? 'bg-[#eab308]' : 'bg-[#78756e]';
+              const iconColor = isOnline ? 'text-[#f5f4f0]' : isErr ? 'text-[#fca5a5]' : 'text-[#a8a49c]';
+              const transportLabel = s.transport === 'http' ? 'HTTP' : 'stdio';
+              const tip = s.displayName + ' (' + s.slug + ') · ' + transportLabel + ' · ' + statusText;
+
+              return '<div data-router-canvas-node="' + esc(s.slug) + '" data-router-node-slug="' + esc(s.slug) + '" data-router-online="' + String(isOnline) + '" data-router-error="' + String(isErr) + '" class="router-node px-3.5 py-2.5 flex items-center gap-2.5" title="' + esc(tip) + '">'
+                + '<span class="router-port -top-[4px] ' + portDotBg + '"></span>'
+                + '<span class="relative w-[26px] h-[26px] rounded-lg bg-[#252522] border border-[#34332f] flex items-center justify-center shrink-0 ' + iconColor + '">'
+                + getRouterTransportIcon(s.transport, 14)
+                + '<span class="absolute -bottom-0.5 -right-0.5 w-[7px] h-[7px] rounded-full border border-[#1b1b19] ' + badgeDotBg + '"></span>'
+                + '</span>'
+                + '<span class="text-[13px] font-medium text-[#efede8] tracking-[-0.01em] truncate max-w-[160px] whitespace-nowrap">' + esc(s.displayName) + '</span>'
+                + '</div>';
+            }).join('');
+            nodesWrap.innerHTML = gatewayHtml + serverNodesHtml;
+          }
         }
 
         if (rulesEl) {
-          rulesEl.innerHTML = list.map(s => {
-            const isLinked = s.routerEnabled !== false;
-            const isHealthy = isLinked && s.enabled && s.online;
-            const statusBadge = !s.enabled
-              ? '<span class="text-xs font-medium text-[#a16207] bg-[#fefce8] border border-[#fef08a] px-2.5 py-0.5 rounded-full">Paused</span>'
-              : s.runtimeStatus === 'error'
-                ? '<span class="text-xs font-medium text-[#b91c1c] bg-[#fef2f2] border border-[#fecaca] px-2.5 py-0.5 rounded-full">Error</span>'
-                : s.online
-                  ? '<span class="text-xs font-medium text-[#15803d] bg-[#f0fdf4] border border-[#bbf7d0] px-2.5 py-0.5 rounded-full">Online</span>'
-                  : '<span class="text-xs font-medium text-[#62605b] bg-[#f4f2ee] border border-[#e6e4df] px-2.5 py-0.5 rounded-full">Offline</span>';
-            const switchBg = isLinked ? 'bg-[#2563eb]' : 'bg-[#d6d3cd]';
-            const switchKnob = isLinked ? 'translate-x-5' : 'translate-x-0';
+          if (!list.length) {
+            rulesEl.innerHTML = '<div class="p-10 text-center space-y-3">'
+              + '<div class="text-sm font-medium text-[#1c1b18]">No MCP servers configured yet</div>'
+              + '<p class="text-xs text-[#62605b]">Add an MCP server in the Servers tab first to connect it to the MCP Router.</p>'
+              + '<button type="button" onclick="switchTab(\\'servers\\'); openServerModal();" class="btn-secondary text-xs font-medium px-3.5 py-2 rounded-lg">+ Add MCP Server</button>'
+              + '</div>';
+          } else {
+            rulesEl.innerHTML = list.map(s => {
+              const isLinked = s.routerEnabled !== false;
+              const isOnline = Boolean(s.enabled && s.online);
+              const isHealthy = isLinked && isOnline;
+              const isHttp = s.transport === 'http';
+              const iconBoxClass = isHealthy
+                ? 'bg-[#f0fdf4] border-[#bbf7d0] text-[#15803d]'
+                : isLinked
+                  ? 'bg-[#eff4ff] border-[#dbeafe] text-[#1d4ed8]'
+                  : 'bg-[#f4f2ee] border-[#e6e4df] text-[#78756e]';
+              const transportPill = '<span class="text-[10px] font-mono px-1.5 py-0.5 rounded bg-[#f4f2ee] border border-[#e6e4df] text-[#62605b]">' + (isHttp ? 'HTTP' : 'stdio') + '</span>';
+              const statusBadge = !s.enabled
+                ? '<span class="text-[11px] font-medium text-[#a16207] bg-[#fefce8] border border-[#fef08a] px-2 py-0.5 rounded-full">Paused</span>'
+                : s.runtimeStatus === 'error'
+                  ? '<span class="text-[11px] font-medium text-[#b91c1c] bg-[#fef2f2] border border-[#fecaca] px-2 py-0.5 rounded-full">Error</span>'
+                  : s.online
+                    ? '<span class="text-[11px] font-medium text-[#15803d] bg-[#f0fdf4] border border-[#bbf7d0] px-2 py-0.5 rounded-full">Online</span>'
+                    : '<span class="text-[11px] font-medium text-[#62605b] bg-[#f4f2ee] border border-[#e6e4df] px-2 py-0.5 rounded-full">Offline</span>';
+              const errHtml = s.lastError
+                ? '<div class="mt-1.5 text-[11px] font-mono text-[#b91c1c] bg-[#fef2f2] border border-[#fecaca] rounded-lg px-2.5 py-1.5 break-all">' + esc(s.lastError) + '</div>'
+                : '';
+              const switchBg = isLinked ? 'bg-[#2563eb]' : 'bg-[#d6d3cd]';
+              const switchKnob = isLinked ? 'translate-x-5' : 'translate-x-0';
 
-            return '<div class="px-6 py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4 hover:bg-[#fcfbf9] transition">'
-              + '<div class="space-y-1 min-w-0">'
-              + '<div class="flex flex-wrap items-center gap-2">'
-              + '<span class="text-sm font-semibold text-[#1c1b18]">' + esc(s.displayName) + '</span>'
-              + '<code class="text-xs font-mono text-[#62605b] bg-[#f4f2ee] px-2 py-0.5 rounded-md">' + esc(s.slug) + '</code>'
-              + statusBadge
-              + '</div>'
-              + '<div class="text-xs font-mono text-[#78756e] truncate">' + esc(s.url) + '</div>'
-              + '</div>'
-              + '<div class="flex items-center gap-3 shrink-0">'
-              + '<span class="text-xs font-medium ' + (isHealthy ? 'text-[#15803d]' : isLinked ? 'text-[#2563eb]' : 'text-[#8a8780]') + '">'
-              + (isLinked ? 'Connected to /mcp' : 'Excluded from /mcp')
-              + '</span>'
-              + '<button type="button" role="switch" aria-checked="' + String(isLinked) + '" aria-label="Toggle ' + esc(s.displayName) + ' in MCP Router" data-router-toggle="' + esc(s.slug) + '" data-router-next="' + String(!isLinked) + '" class="relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors ' + switchBg + '">'
-              + '<span class="pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow transition ' + switchKnob + '"></span>'
-              + '</button>'
-              + '</div></div>';
-          }).join('');
+              return '<div data-router-row-slug="' + esc(s.slug) + '" class="px-5 sm:px-6 py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4 hover:bg-[#fcfbf9] transition">'
+                + '<div class="flex items-start gap-3.5 min-w-0">'
+                + '<div class="w-9 h-9 rounded-xl border flex items-center justify-center shrink-0 mt-0.5 ' + iconBoxClass + '">' + getRouterTransportIcon(s.transport, 16) + '</div>'
+                + '<div class="space-y-1 min-w-0">'
+                + '<div class="flex flex-wrap items-center gap-2">'
+                + '<span class="text-sm font-semibold text-[#1c1b18]">' + esc(s.displayName) + '</span>'
+                + transportPill
+                + statusBadge
+                + '</div>'
+                + '<div class="flex flex-wrap items-center gap-2 min-w-0">'
+                + '<span class="text-xs font-mono text-[#78756e] truncate">' + esc(s.url) + '</span>'
+                + '<button type="button" data-router-copy-url="' + esc(s.url) + '" class="text-[11px] font-medium text-[#62605b] hover:text-[#1c1b18] bg-[#f4f2ee] hover:bg-[#e9e6e0] px-2 py-0.5 rounded-md transition shrink-0">Copy</button>'
+                + '</div>'
+                + errHtml
+                + '</div></div>'
+                + '<div class="flex items-center justify-end gap-3 shrink-0">'
+                + '<span class="text-xs font-medium ' + (isHealthy ? 'text-[#15803d]' : isLinked ? 'text-[#2563eb]' : 'text-[#8a8780]') + '">'
+                + (isLinked ? 'Connected' : 'Excluded')
+                + '</span>'
+                + '<button type="button" role="switch" aria-checked="' + String(isLinked) + '" aria-label="Toggle ' + esc(s.displayName) + ' in MCP Router" data-router-toggle="' + esc(s.slug) + '" data-router-next="' + String(!isLinked) + '" class="relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors ' + switchBg + '">'
+                + '<span class="pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow transition ' + switchKnob + '"></span>'
+                + '</button>'
+                + '</div></div>';
+            }).join('');
+          }
         }
 
-        requestAnimationFrame(() => drawRouterNetworkLines());
+        const connectedKey = connectedList.map(s => s.slug.toLowerCase()).sort().join(',');
+        if (connectedKey !== routerGraphState.lastConnectedKey) {
+          routerGraphState.lastConnectedKey = connectedKey;
+          if (!routerGraphState.userMovedCamera) routerGraphState.needsFit = true;
+        }
+
+        bindRouterCanvasEvents();
+        requestAnimationFrame(() => {
+          const routerTab = document.getElementById('tab-router');
+          if (!routerTab || routerTab.classList.contains('hidden')) return;
+          layoutRouterNodes();
+          updateRouterHighlights();
+          if (routerGraphState.needsFit || !routerGraphState.initialized) {
+            routerGraphState.initialized = true;
+            fitRouterView();
+          } else {
+            applyRouterCamera();
+          }
+        });
       }
 
-      function drawRouterNetworkLines() {
-        const svg = document.getElementById('router-network-svg');
+      let routerEventsBound = false;
+      function bindRouterCanvasEvents() {
+        if (routerEventsBound) return;
         const canvas = document.getElementById('router-network-canvas');
-        const clientsEl = document.getElementById('router-node-clients');
-        const hubEl = document.getElementById('router-node-hub');
-        if (!svg || !canvas || !clientsEl || !hubEl) return;
+        if (!canvas) return;
+        routerEventsBound = true;
 
-        const cRect = canvas.getBoundingClientRect();
-        if (cRect.width === 0 || cRect.height === 0) return;
+        canvas.addEventListener('pointerdown', (e) => {
+          if (e.button !== 0 && e.pointerType === 'mouse') return;
+          const actionBtn = e.target.closest('[data-router-canvas-action]');
+          if (actionBtn) {
+            const action = actionBtn.getAttribute('data-router-canvas-action');
+            if (action === 'add-server') {
+              switchTab('servers');
+              openServerModal();
+            } else if (action === 'connect-all') {
+              bulkSetRouterServers(true);
+            }
+            return;
+          }
+          if (e.target.closest('button')) return;
 
-        svg.setAttribute('viewBox', '0 0 ' + cRect.width + ' ' + cRect.height);
-        const hRect = hubEl.getBoundingClientRect();
-        const clRect = clientsEl.getBoundingClientRect();
-
-        const hubLeftX = hRect.left - cRect.left;
-        const hubRightX = hRect.right - cRect.left;
-        const hubMidY = hRect.top - cRect.top + hRect.height / 2;
-
-        const clientRightX = clRect.right - cRect.left;
-        const clientMidY = clRect.top - cRect.top + clRect.height / 2;
-
-        const paths = [];
-        // Client -> Hub connection
-        const dx1 = Math.max(24, (hubLeftX - clientRightX) * 0.5);
-        const dIn = 'M ' + clientRightX + ' ' + clientMidY + ' C ' + (clientRightX + dx1) + ' ' + clientMidY + ', ' + (hubLeftX - dx1) + ' ' + hubMidY + ', ' + hubLeftX + ' ' + hubMidY;
-        paths.push('<path d="' + dIn + '" fill="none" stroke="#93c5fd" stroke-width="2.5" />');
-        paths.push('<path d="' + dIn + '" fill="none" stroke="#2563eb" stroke-width="2.5" class="router-flow-line" />');
-
-        // Hub -> Each Server Node
-        const nodeEls = document.querySelectorAll('[data-router-node-slug]');
-        nodeEls.forEach((node) => {
-          const nRect = node.getBoundingClientRect();
-          const nodeLeftX = nRect.left - cRect.left;
-          const nodeMidY = nRect.top - cRect.top + nRect.height / 2;
-          const isLinked = node.getAttribute('data-router-linked') === 'true';
-          const isOnline = node.getAttribute('data-router-online') === 'true';
-          const isErr = node.getAttribute('data-router-error') === 'true';
-
-          const dx = Math.max(28, (nodeLeftX - hubRightX) * 0.5);
-          const d = 'M ' + hubRightX + ' ' + hubMidY + ' C ' + (hubRightX + dx) + ' ' + hubMidY + ', ' + (nodeLeftX - dx) + ' ' + nodeMidY + ', ' + nodeLeftX + ' ' + nodeMidY;
-
-          if (!isLinked) {
-            paths.push('<path d="' + d + '" fill="none" stroke="#d6d3cd" stroke-width="1.75" stroke-dasharray="4 5" opacity="0.6" />');
-          } else if (isOnline) {
-            paths.push('<path d="' + d + '" fill="none" stroke="#bbf7d0" stroke-width="2.5" />');
-            paths.push('<path d="' + d + '" fill="none" stroke="#16a34a" stroke-width="2.5" class="router-flow-line" />');
-          } else if (isErr) {
-            paths.push('<path d="' + d + '" fill="none" stroke="#fca5a5" stroke-width="2" stroke-dasharray="5 5" />');
+          const nodeEl = e.target.closest('[data-router-canvas-node]');
+          const nodeKey = nodeEl ? nodeEl.getAttribute('data-router-canvas-node') : null;
+          if (nodeKey && nodeKey !== ROUTER_EMPTY_KEY && routerGraphState.positions[nodeKey]) {
+            routerDrag.mode = 'node';
+            routerDrag.slug = nodeKey;
+            routerDrag.origNodeX = routerGraphState.positions[nodeKey].x;
+            routerDrag.origNodeY = routerGraphState.positions[nodeKey].y;
+            nodeEl.classList.add('is-dragging');
           } else {
-            paths.push('<path d="' + d + '" fill="none" stroke="#fde047" stroke-width="2" stroke-dasharray="5 5" />');
+            routerDrag.mode = 'pan';
+            routerDrag.slug = null;
+            routerDrag.origPanX = routerGraphState.panX;
+            routerDrag.origPanY = routerGraphState.panY;
+            canvas.classList.add('is-panning');
+          }
+
+          routerDrag.pointerId = e.pointerId;
+          routerDrag.startX = e.clientX;
+          routerDrag.startY = e.clientY;
+          routerDrag.moved = false;
+          if (canvas.setPointerCapture) {
+            try { canvas.setPointerCapture(e.pointerId); } catch {}
           }
         });
 
-        svg.innerHTML = paths.join('');
+        canvas.addEventListener('pointermove', (e) => {
+          if (routerDrag.mode === null || e.pointerId !== routerDrag.pointerId) return;
+          const dx = e.clientX - routerDrag.startX;
+          const dy = e.clientY - routerDrag.startY;
+          if (Math.abs(dx) > 3 || Math.abs(dy) > 3) routerDrag.moved = true;
+
+          if (routerDrag.mode === 'node' && routerDrag.slug) {
+            const nx = Math.round(routerDrag.origNodeX + dx / routerGraphState.zoom);
+            const ny = Math.round(routerDrag.origNodeY + dy / routerGraphState.zoom);
+            routerGraphState.customPositions[routerDrag.slug] = { x: nx, y: ny };
+            routerGraphState.positions[routerDrag.slug] = { x: nx, y: ny };
+            const nodeEl = document.querySelector('[data-router-canvas-node="' + CSS.escape(routerDrag.slug) + '"]');
+            if (nodeEl) applyRouterNodeTransform(nodeEl, routerGraphState.positions[routerDrag.slug]);
+            updateRouterResetButton();
+            drawRouterEdges();
+          } else if (routerDrag.mode === 'pan') {
+            routerGraphState.panX = routerDrag.origPanX + dx;
+            routerGraphState.panY = routerDrag.origPanY + dy;
+            routerGraphState.userMovedCamera = true;
+            applyRouterCamera();
+          }
+        });
+
+        const finishPointer = (e) => {
+          if (routerDrag.mode === null || (e.pointerId !== undefined && e.pointerId !== routerDrag.pointerId)) return;
+          const wasMode = routerDrag.mode;
+          const wasSlug = routerDrag.slug;
+          const wasMoved = routerDrag.moved;
+          const pid = routerDrag.pointerId;
+
+          if (wasMode === 'node' && wasSlug) {
+            const nodeEl = document.querySelector('[data-router-canvas-node="' + CSS.escape(wasSlug) + '"]');
+            if (nodeEl) nodeEl.classList.remove('is-dragging');
+          }
+          canvas.classList.remove('is-panning');
+          if (canvas.releasePointerCapture && pid !== null) {
+            try { canvas.releasePointerCapture(pid); } catch {}
+          }
+
+          routerDrag.mode = null;
+          routerDrag.slug = null;
+          routerDrag.pointerId = null;
+
+          if (!wasMoved) {
+            if (wasMode === 'node' && wasSlug && wasSlug !== ROUTER_GW_KEY && wasSlug !== ROUTER_EMPTY_KEY) {
+              const nextSel = routerGraphState.selectedSlug === wasSlug ? null : wasSlug;
+              routerGraphState.selectedSlug = nextSel;
+              updateRouterHighlights();
+              if (nextSel) {
+                const rowEl = document.querySelector('[data-router-row-slug="' + CSS.escape(nextSel) + '"]');
+                if (rowEl) rowEl.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+              }
+            } else if (wasMode === 'pan' && routerGraphState.selectedSlug) {
+              routerGraphState.selectedSlug = null;
+              updateRouterHighlights();
+            }
+          }
+
+          if (routerGraphState.dirtyRender) {
+            routerGraphState.dirtyRender = false;
+            renderRouterView();
+          }
+        };
+
+        canvas.addEventListener('pointerup', finishPointer);
+        canvas.addEventListener('pointercancel', finishPointer);
+
+        canvas.addEventListener('wheel', (e) => {
+          if (!e.ctrlKey && !e.metaKey) return;
+          e.preventDefault();
+          const factor = e.deltaY < 0 ? 1.12 : 1 / 1.12;
+          zoomRouterCanvas(factor, e.clientX, e.clientY);
+        }, { passive: false });
+
+        canvas.addEventListener('dblclick', (e) => {
+          if (e.target.closest('[data-router-canvas-node]') || e.target.closest('button')) return;
+          fitRouterView();
+        });
+
+        canvas.addEventListener('mouseover', (e) => {
+          const nodeEl = e.target.closest('[data-router-node-slug]');
+          if (!nodeEl) return;
+          const slug = nodeEl.getAttribute('data-router-node-slug');
+          if (routerGraphState.hoveredSlug !== slug) setRouterHoveredSlug(slug);
+        });
+
+        canvas.addEventListener('mouseout', (e) => {
+          const nodeEl = e.target.closest('[data-router-node-slug]');
+          if (!nodeEl) return;
+          if (!e.relatedTarget || !nodeEl.contains(e.relatedTarget)) {
+            setRouterHoveredSlug(null);
+          }
+        });
       }
 
       async function toggleRouterServer(slug, nextEnabled) {
@@ -2628,22 +3064,39 @@ export function renderDashboardPage(opts: {
         }
       }
 
-      ['router-network-nodes', 'router-servers-list'].forEach((id) => {
-        const el = document.getElementById(id);
-        if (!el) return;
-        el.addEventListener('click', (e) => {
+      const routerListEl = document.getElementById('router-servers-list');
+      if (routerListEl) {
+        routerListEl.addEventListener('click', (e) => {
+          const copyBtn = e.target.closest('[data-router-copy-url]');
+          if (copyBtn) {
+            copyText(copyBtn.getAttribute('data-router-copy-url'), 'Copied direct MCP URL', copyBtn);
+            return;
+          }
           const btn = e.target.closest('[data-router-toggle]');
           if (!btn) return;
           const slug = btn.getAttribute('data-router-toggle');
           const next = btn.getAttribute('data-router-next') === 'true';
           toggleRouterServer(slug, next);
         });
-      });
+
+        routerListEl.addEventListener('mouseover', (e) => {
+          const row = e.target.closest('[data-router-row-slug]');
+          if (!row) return;
+          const slug = row.getAttribute('data-router-row-slug');
+          if (routerGraphState.hoveredSlug !== slug) setRouterHoveredSlug(slug);
+        });
+
+        routerListEl.addEventListener('mouseleave', () => {
+          setRouterHoveredSlug(null);
+        });
+      }
 
       window.addEventListener('resize', () => {
         const routerTab = document.getElementById('tab-router');
         if (routerTab && !routerTab.classList.contains('hidden')) {
-          drawRouterNetworkLines();
+          layoutRouterNodes();
+          drawRouterEdges();
+          if (!routerGraphState.userMovedCamera) fitRouterView();
         }
       });
 
